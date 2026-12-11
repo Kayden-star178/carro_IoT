@@ -61,6 +61,10 @@ class Configuracion:
         except ValueError as exc:
             raise ConfiguracionError("DB_PORT y DB_CONNECT_TIMEOUT deben ser números enteros.") from exc
 
+        url_publica = os.getenv("URL_PUBLICA", "http://localhost:8000").rstrip("/")
+        if not url_publica.startswith(("http://", "https://")):
+            raise ConfiguracionError("URL_PUBLICA debe empezar con http:// o https://")
+
         return cls(
             db_host=os.environ["DB_HOST"],
             db_port=puerto,
@@ -71,4 +75,5 @@ class Configuracion:
             db_connect_timeout=timeout,
             api_key_operador=operador,
             api_key_admin=admin,
+            url_publica=url_publica,
         )

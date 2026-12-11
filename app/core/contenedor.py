@@ -44,6 +44,6 @@ class Contenedor:
         self.ws = WebSocketManager()
         self.ejecutor_demos = DemoExecutor(self.demos, self.estados, self.ws)
 
-    def url_websocket(self, id_vehiculo: int) -> str:
+    def url_websocket(self, id_vehiculo: int | str) -> str:
         base = self.config.url_publica.replace("http://", "ws://").replace("https://", "wss://")
         return f"{base}/ws/vehiculos/{id_vehiculo}"

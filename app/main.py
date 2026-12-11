@@ -1,7 +1,8 @@
 """Punto de entrada: API IoT del vehículo (FastAPI + Amazon RDS + WebSocket).
 
-Ejecutar:  uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-Swagger:   http://localhost:8000/docs
+Local:  uvicorn app.main:app --reload --host 127.0.0.1 --port 8000  -> http://localhost:8000/docs
+EC2:    servicio systemd (deploy/vehiculo-iot.service) detrás de Caddy (HTTPS/WSS).
+        Usar UN solo worker: los clientes WebSocket y las DEMO viven en memoria del proceso.
 """
 
 import logging
@@ -28,7 +29,7 @@ del esquema `vehiculo_iot` alojado en **Amazon RDS**.
   las de eliminación requieren la clave de **admin**. Usa el botón **Authorize**.
 * **Movimiento individual** → estado + historial (una transacción) → WebSocket.
 * **DEMO** → N movimientos por WebSocket, actualiza estado, **sin historial**.
-* WebSocket: `ws://localhost:8000/ws/vehiculos/{id_vehiculo}` (ver README).
+* WebSocket: `wss://<dominio>/ws/vehiculos/{id_vehiculo}` (local: `ws://localhost:8000/...`; ver README).
 """
 
 ETIQUETAS = [
@@ -44,8 +45,9 @@ ETIQUETAS = [
 
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
-    app.state.contenedor = Contenedor(Configuracion.desde_entorno())
-    logger.info("API lista en http://localhost:8000 — Swagger en /docs")
+    configuracion = Configuracion.desde_entorno()
+    app.state.contenedor = Contenedor(configuracion)
+    logger.info("API lista en %s — Swagger en %s/docs", configuracion.url_publica, configuracion.url_publica)
     yield
     await app.state.contenedor.ejecutor_demos.cancelar_todas()
 
@@ -53,7 +55,7 @@ async def ciclo_de_vida(app: FastAPI):
 app = FastAPI(
     title="API Vehículo IoT",
     description=DESCRIPCION,
-    version="2.5.0",
+    version="2.6.0",
     openapi_tags=ETIQUETAS,
     lifespan=ciclo_de_vida,
 )
@@ -106,9 +108,11 @@ async def manejar_inesperado(_: Request, exc: Exception):
 
 # ----------------------- rutas -----------------------
 @app.get("/", tags=["Sistema"], summary="Información de la API")
-def raiz():
-    return {"api": "Vehículo IoT", "docs": "/docs",
-            "websocket": "ws://localhost:8000/ws/vehiculos/{id_vehiculo}"}
+def raiz(request: Request):
+    contenedor = request.app.state.contenedor
+    return {"api": "Vehículo IoT", "version": app.version,
+            "docs": f"{contenedor.config.url_publica}/docs",
+            "websocket": contenedor.url_websocket("{id_vehiculo}")}
 
 
 @app.get("/salud", tags=["Sistema"], summary="Salud de la API y de RDS",

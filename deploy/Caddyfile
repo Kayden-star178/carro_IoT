@@ -1,0 +1,8 @@
+# Caddy: proxy inverso público. Obtiene y renueva solo el certificado de Let's Encrypt,
+# así que https:// y wss:// funcionan sin configuración extra.
+# instalar_ec2.sh reemplaza __DOMINIO__ y lo copia a /etc/caddy/Caddyfile.
+
+__DOMINIO__ {
+	# HTTP y WebSocket (Upgrade) se reenvían a uvicorn, que solo escucha en 127.0.0.1:8000.
+	reverse_proxy 127.0.0.1:8000
+}

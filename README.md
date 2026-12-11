@@ -1,15 +1,17 @@
-# API Vehículo IoT — Práctica 2.5 (entorno Dev)
+# API Vehículo IoT — Práctica 2.5 (local) y Examen 2.6 (AWS EC2 + HTTPS/WSS)
 
 API local en **Python + FastAPI**, organizada con **programación orientada a objetos**, que
 opera el esquema `vehiculo_iot` alojado en **Amazon RDS** exclusivamente mediante sus
 **21 Stored Procedures**. Incluye servicios **GET/POST**, monitoreo y ejecución de **DEMO por
 WebSocket**, y documentación en **Swagger UI**.
 
-- API: `http://localhost:8000`
-- Swagger UI: `http://localhost:8000/docs`
-- WebSocket: `ws://localhost:8000/ws/vehiculos/{id_vehiculo}`
+| | Local (2.5) | Público en EC2 (2.6) |
+|---|---|---|
+| API | `http://localhost:8000` | `https://<tu-dominio>` |
+| Swagger UI | `http://localhost:8000/docs` | `https://<tu-dominio>/docs` |
+| WebSocket | `ws://localhost:8000/ws/vehiculos/{id}` | `wss://<tu-dominio>/ws/vehiculos/{id}` |
 
-> Solo se ejecuta en localhost. El despliegue público (EC2, dominio, HTTPS/WSS) corresponde a la práctica 2.6.
+El despliegue en AWS está en la sección [Despliegue en Amazon EC2](#despliegue-en-amazon-ec2-examen-26).
 
 ---
 
@@ -107,6 +109,7 @@ Ver `.env.example`. El archivo `.env` está en `.gitignore` y **no** debe public
 | `DB_SSL_CA` | (Opcional) certificado de AWS para TLS |
 | `API_KEY_OPERADOR` | Crear, actualizar, movimientos, iniciar/cancelar DEMO |
 | `API_KEY_ADMIN` | Todo lo anterior + eliminar |
+| `URL_PUBLICA` | URL que la API anuncia (Swagger, WebSocket). Local `http://localhost:8000`; EC2 `https://<tu-dominio>` |
 
 ---
 
@@ -257,9 +260,106 @@ Comprobación del límite: compara `total_devuelto` (≤ 10) con el total real e
 
 ---
 
+## Despliegue en Amazon EC2 (examen 2.6)
+
+### Arquitectura
+
+```
+Thunder Client / Swagger (Internet)
+        │  HTTPS 443  ·  WSS 443
+        ▼
+┌──────────────── Amazon EC2 (Ubuntu 24.04) ────────────────┐
+│  Caddy  ── certificado Let's Encrypt automático            │
+│    │  reverse_proxy (HTTP + WebSocket Upgrade)             │
+│    ▼                                                       │
+│  uvicorn 127.0.0.1:8000 (systemd: vehiculo-iot, 1 worker)  │
+│    FastAPI → servicios → repositorios → CALL sp_*          │
+└───────────────────────────┬────────────────────────────────┘
+                            │ MySQL 3306 (TLS) — solo desde el Security Group de EC2
+                            ▼
+                Amazon RDS for MySQL · vehiculo_iot (6 tablas, 21 SP)
+```
+
+| Archivo | Función |
+|---|---|
+| `deploy/vehiculo-iot.service` | Servicio systemd: la API sigue activa al cerrar VS Code o SSH y arranca sola al reiniciar la instancia |
+| `deploy/Caddyfile` | Proxy HTTPS/WSS con certificado automático |
+| `deploy/instalar_ec2.sh` | Instala dependencias, crea el entorno virtual y activa ambos servicios |
+
+### 1. Security Groups
+
+**EC2** (entrada):
+
+| Tipo | Puerto | Origen |
+|---|---|---|
+| SSH | 22 | My IP |
+| HTTP | 80 | 0.0.0.0/0 (Let's Encrypt lo necesita para emitir el certificado) |
+| HTTPS | 443 | 0.0.0.0/0 |
+
+El puerto 8000 **no** se abre: uvicorn solo escucha en 127.0.0.1.
+
+**RDS** (entrada): MySQL/Aurora 3306 con origen **el Security Group de la instancia EC2**
+(`sg-…`), no `0.0.0.0/0`. La regla "My IP" puede quedarse para administrar con Workbench.
+Crea la instancia EC2 en la **misma VPC** que RDS.
+
+### 2. Instancia, IP fija y dominio
+
+1. Lanza una instancia **Ubuntu Server 24.04 LTS** (t2.micro o t3.micro) con el Security Group anterior.
+2. Asóciale una **Elastic IP** para que la dirección no cambie al detenerla.
+3. Crea un subdominio gratuito en [duckdns.org](https://www.duckdns.org) (por ejemplo `carro-iot.duckdns.org`) y apúntalo a la Elastic IP.
+
+### 3. Instalación
+
+Conéctate por **EC2 Instance Connect** (consola de AWS) o por SSH (`ssh -i llave.pem ubuntu@<elastic-ip>`):
+
+```bash
+git clone https://github.com/<usuario>/<repositorio>.git
+cd <repositorio>
+cp .env.example .env
+nano .env        # RDS, claves, URL_PUBLICA=https://<tu-dominio>, DB_SSL_CA=/home/ubuntu/rds-global-bundle.pem
+bash deploy/instalar_ec2.sh <tu-dominio>
+```
+
+Al terminar muestra la URL de Swagger y la de WebSocket. Comprueba desde tu computadora
+`https://<tu-dominio>/salud` → `{"api":"ok","rds":"ok"}`.
+
+### 4. Verificar RDS desde EC2 (tablas y procedimientos)
+
+```bash
+sudo apt-get install -y mysql-client
+mysql -h <endpoint-rds> -u <usuario-admin> -p --ssl-ca=$HOME/rds-global-bundle.pem vehiculo_iot \
+  -e "SHOW TABLES; SELECT COUNT(*) AS procedimientos FROM information_schema.routines WHERE routine_schema='vehiculo_iot';"
+```
+
+Debe listar las 6 tablas y `procedimientos = 21`.
+
+### 5. Operación
+
+| Acción | Comando |
+|---|---|
+| Estado del servicio | `sudo systemctl status vehiculo-iot` |
+| Registro en vivo | `sudo journalctl -u vehiculo-iot -f` |
+| Actualizar desde GitHub | `git pull && sudo systemctl restart vehiculo-iot` |
+| Estado de Caddy / certificado | `sudo systemctl status caddy` · `sudo journalctl -u caddy -n 50` |
+
+La API sigue activa al cerrar la sesión SSH o VS Code. Si reinicias la instancia, ambos servicios arrancan solos.
+
+### 6. Escenarios del examen con Thunder Client (públicos)
+
+Usa `https://<tu-dominio>` y `wss://<tu-dominio>`; nunca `localhost`.
+
+1. **POST + notificación WSS:** abre **dos** pestañas WebSocket a `wss://<tu-dominio>/ws/vehiculos/1` (cada una recibe `estado_actual`). Envía `POST https://<tu-dominio>/vehiculos/1/movimientos` con `{"codigo": 1, "origen": "THUNDER_CLIENT"}` y `X-API-Key`. Ambas pestañas reciben `movimiento_individual`. Comprueba con `GET /vehiculos/1/estado` y `GET /vehiculos/1/historial`.
+2. **GET historial:** `GET https://<tu-dominio>/vehiculos/1/historial` → máximo 10, del más reciente al más antiguo.
+3. **WSS + DEMO:** con el WebSocket abierto, `POST https://<tu-dominio>/vehiculos/1/demos/1/iniciar`. Llegan `demo_inicio`, N × `demo_movimiento` (con `duracion_ms` y `pausa_ms`), `demo_fin` y `detener`. El historial no cambia; `GET /vehiculos/1/estado` muestra el último comando.
+
+**Reconexión:** si un cliente WSS se desconecta y se vuelve a conectar, recibe de nuevo `estado_actual` desde RDS y sigue recibiendo eventos.
+
+---
+
 ## Seguridad
 
 - Credenciales solo en variables de entorno (`.env`, excluido por `.gitignore`).
 - Todos los Stored Procedures se llaman con **parámetros enlazados** (`CALL sp(%s, …)`); el nombre del procedimiento sale de una lista blanca interna.
 - Las operaciones de control y escritura exigen `X-API-Key`; las de eliminación, la clave de admin. Las claves se comparan en tiempo constante.
 - Los errores no exponen host, usuario ni mensajes del driver.
+- En EC2: RDS solo acepta conexiones del Security Group de la instancia; la conexión MySQL usa TLS (`DB_SSL_CA`); uvicorn no se expone (solo Caddy en 443); `.env` con permisos 600.

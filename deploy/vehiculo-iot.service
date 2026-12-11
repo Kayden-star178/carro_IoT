@@ -1,0 +1,22 @@
+# Servicio systemd: mantiene la API viva en EC2 aunque se cierre VS Code o la sesión SSH,
+# y la vuelve a levantar si falla o si la instancia se reinicia.
+# instalar_ec2.sh reemplaza __USUARIO__ y __DIR__ y lo copia a /etc/systemd/system/.
+
+[Unit]
+Description=API Vehiculo IoT (FastAPI + Amazon RDS + WebSocket)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+WorkingDirectory=__DIR__
+# Las variables (RDS, claves, URL_PUBLICA) se leen de __DIR__/.env con python-dotenv.
+# Un solo worker: los clientes WebSocket y las DEMO en curso viven en la memoria del proceso.
+# Solo escucha en 127.0.0.1: el acceso público entra por Caddy (HTTPS/WSS).
+ExecStart=__DIR__/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
