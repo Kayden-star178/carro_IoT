@@ -93,7 +93,13 @@ con la red; `app.js` las conecta. Ningún módulo de vista llama a `fetch` direc
 
 **Joystick → catálogo:** arriba `ADELANTE`, abajo `ATRAS`, izquierda `GIRAR_IZQUIERDA`,
 derecha `GIRAR_DERECHA`. Una dirección sin comando en el catálogo queda deshabilitada.
-Los demás comandos activos (salvo `DETENER`) se muestran como botones.
+**Interruptores:** `LUZ` (un solo comando: cada pulsación alterna) y Sonido
+(`ACTIVAR_SONIDO` si está apagado, `DESACTIVAR_SONIDO` si está encendido) se muestran como un botón
+con estado Encendido/Apagado. El estado cambia al llegar el evento WSS `movimiento_individual`
+del comando (también si la orden se envió desde Swagger); sin WSS, con la respuesta del POST. Se
+supone apagado al abrir la app por primera vez y se conserva al recargar la pestaña. Si el juguete
+cambia de estado por otro medio (por ejemplo, su botón físico), el indicador puede no coincidir.
+Los demás comandos activos (salvo `DETENER`) son botones de pulsación simple.
 
 ## 4. Configuración (`docs/js/config.js`)
 
@@ -154,7 +160,9 @@ muestra el error 403 y vuelve a pedirla.
 ### Botones y DETENER
 | # | Paso | Resultado esperado |
 |---|---|---|
-| B1 | Pulsa **Luz** | Estado *enviando* → *aceptado*; mensaje con clientes WSS notificados |
+| B1 | Pulsa **Luz** | Envía `LUZ`; al llegar el evento WSS el botón pasa a **Encendido** |
+| B1b | Pulsa **Luz** otra vez | Envía `LUZ`; el botón vuelve a **Apagado** |
+| B1c | Pulsa **Sonido** dos veces | Envía `ACTIVAR_SONIDO` (Encendido) y luego `DESACTIVAR_SONIDO` (Apagado) |
 | B2 | Pulsa dos botones muy rápido | El segundo queda *en cola* y se envía al terminar el primero |
 | B3 | Pulsa **DETENER** o la tecla **Esc** | `DETENER` se envía de inmediato aunque haya otro envío en curso |
 | B4 | Sin clave | Controles deshabilitados y aviso para escribir la clave |
@@ -178,9 +186,11 @@ muestra el error 403 y vuelve a pedirla.
 ### Diseño
 | # | Paso | Resultado esperado |
 |---|---|---|
-| M1 | Teléfono vertical | Una columna; joystick y DETENER visibles; sin scroll horizontal |
-| M2 | Teléfono horizontal | Joystick y acciones lado a lado |
-| M3 | Tableta y escritorio | Dos o tres columnas; el pie al final, sin cubrir controles |
+| M1 | Teléfono vertical | Todo cabe en una pantalla; la página no se desplaza ni rebota; el joystick usa el espacio libre |
+| M2 | Teléfono horizontal | Joystick a la izquierda; indicadores, acciones y DEMO a la derecha; sin desplazamiento |
+| M3 | Tableta y escritorio | Dos o tres columnas; en escritorio ancho, Actividad visible a la derecha |
+| M4b | Botón ☰ del encabezado (celular) | Abre el panel de Actividad; solo esa lista se desplaza; se cierra con ✕ o tocando fuera |
+| M5 | Toca un botón deslizando un poco el dedo | La orden se envía igual (sin zoom por doble toque ni desplazamiento) |
 | M4 | Navegación con teclado | Foco visible en todos los controles; "Saltar al control" con Tab |
 
 ### Verificación independiente por WebSocket
@@ -188,7 +198,7 @@ muestra el error 403 y vuelve a pedirla.
    `wss://carro-iot-ketzenia.duckdns.org/ws/vehiculos/2` → llega `estado_actual`.
 2. En la app pulsa **Luz** (o mueve el joystick).
 3. En Thunder Client llega `movimiento_individual` con el mismo `id_vehiculo`, `comando`, `codigo`
-   y una `marca_temporal`; compárala con la tarjeta **Actividad → Evento WSS** de la app.
+   y una `marca_temporal`; compárala con el panel **Actividad → Evento WSS** de la app (botón ☰).
 4. Inicia una DEMO desde la app: en Thunder Client llegan `demo_inicio`, N × `demo_movimiento`
    (con `duracion_ms` y `pausa_ms`), `demo_fin` (o `demo_cancelada`) y `detener`.
 
@@ -210,7 +220,9 @@ confirman un movimiento físico, y la conexión WSS del navegador **no** indica 
 - [x] HTML semántico, `lang="es"`, títulos por sección, enlace "Saltar al control".
 - [x] Estados con texto + icono + color; regiones `aria-live` para mensajes y estados.
 - [x] Joystick operable con teclado (flechas) y DETENER con Esc; foco visible.
-- [x] Áreas táctiles ≥ 44 px; `prefers-reduced-motion` respetado.
+- [x] Áreas táctiles ≥ 40 px; `prefers-reduced-motion` respetado.
+- [x] Pantalla fija sin desplazamiento (`overflow: hidden`, `overscroll-behavior: none`) y
+      `touch-action: manipulation` para que ningún toque se pierda por desplazamiento o zoom.
 
 **Errores y resiliencia**
 - [x] Timeout de 8 s por solicitud; mensajes para red/CORS, 401, 403, 404, 409, 422 y 5xx.

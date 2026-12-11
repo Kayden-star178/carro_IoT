@@ -11,6 +11,13 @@ export const DIRECCIONES_JOYSTICK = Object.freeze({
   derecha: "GIRAR_DERECHA",
 });
 
+// Funciones de un solo botón en el control (encender/apagar). Se muestran como interruptor:
+// primera pulsación enciende, la siguiente apaga.
+export const INTERRUPTORES = Object.freeze([
+  { clave: "luz", etiqueta: "Luz", icono: "lightbulb-fill", iconoApagado: "lightbulb", encender: "LUZ", apagar: "LUZ" },
+  { clave: "sonido", etiqueta: "Sonido", icono: "volume-up-fill", iconoApagado: "volume-mute", encender: "ACTIVAR_SONIDO", apagar: "DESACTIVAR_SONIDO" },
+]);
+
 const ICONOS = {
   ADELANTE: "arrow-up-circle",
   ATRAS: "arrow-down-circle",
@@ -64,9 +71,25 @@ export class Catalogo {
     return Object.keys(DIRECCIONES_JOYSTICK).filter((d) => this.paraDireccion(d) !== null);
   }
 
-  /** Comandos para los botones secundarios: todo el catálogo salvo joystick y DETENER. */
+  /** Interruptores disponibles (luz, sonido) con sus comandos reales del catálogo. */
+  interruptores() {
+    return INTERRUPTORES
+      .map((i) => ({ ...i, cmdEncender: this.porNombre(i.encender), cmdApagar: this.porNombre(i.apagar) }))
+      .filter((i) => i.cmdEncender && i.cmdApagar);
+  }
+
+  /** Interruptor al que pertenece un nombre de comando, o null. */
+  interruptorDe(nombre) {
+    return this.interruptores().find((i) => i.encender === nombre || i.apagar === nombre) ?? null;
+  }
+
+  /** Botones de pulsación simple: todo el catálogo salvo joystick, DETENER e interruptores. */
   secundarios() {
     const excluidos = new Set([...Object.values(DIRECCIONES_JOYSTICK), NOMBRE_DETENER]);
+    for (const i of this.interruptores()) {
+      excluidos.add(i.encender);
+      excluidos.add(i.apagar);
+    }
     return this.#comandos.filter((c) => !excluidos.has(c.nombre));
   }
 

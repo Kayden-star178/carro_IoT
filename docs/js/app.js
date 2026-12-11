@@ -18,6 +18,7 @@ import { DialogoClave } from "./ui/dialogo-clave.js";
 import { $ } from "./utils/dom.js";
 
 const REINTENTO_CARGA_MS = 10000;
+const LLAVE_INTERRUPTORES = "control-iot.interruptores";
 
 class AppControl {
   #catalogo = new Catalogo();
@@ -58,7 +59,11 @@ class AppControl {
       alIniciar: (id) => this.#iniciarDemo(id),
       alCancelar: () => this.comandos.detener("demo"),
     });
-    this.actividad = new Actividad($("#zona-actividad"));
+    this.actividad = new Actividad($("#zona-actividad"), {
+      boton: $("#btn-actividad"),
+      fondo: $("#fondo-actividad"),
+      cerrar: $("#btn-cerrar-actividad"),
+    });
     this.dialogo = new DialogoClave($("#dlg-clave"));
 
     this.btnDetener = $("#btn-detener");
@@ -90,14 +95,18 @@ class AppControl {
       this.#catalogo = new Catalogo(await this.api.comandos());
       this.comandos.catalogo = this.#catalogo;
       this.joystick.setDireccionesDisponibles(this.#catalogo.direccionesDisponibles());
-      this.botones.renderizar(this.#catalogo.secundarios(), (codigo) => this.#enviarDesdeBoton(codigo));
+      this.botones.renderizar(this.#catalogo.interruptores(), this.#catalogo.secundarios(), {
+        alPulsar: (codigo) => this.#enviarDesdeBoton(codigo),
+        alAlternar: (clave) => this.#alternar(clave),
+      });
+      this.#restaurarInterruptores();
       if (!this.#catalogo.detener) this.actividad.agregar("El catálogo no tiene DETENER: el paro solo cancelará DEMO.", "error");
 
       this.vistaDemo.renderizarLista(await this.demo.cargar());
       await this.demo.sincronizar();
 
       this.#datosCargados = true;
-      this.actividad.agregar(`Catálogo cargado: ${this.#catalogo.secundarios().length + this.#catalogo.direccionesDisponibles().length} comandos.`, "ok");
+      this.actividad.agregar("Catálogo de comandos cargado desde la API.", "ok");
     } catch (error) {
       this.#datosCargados = false;
       const motivo = error?.status === 404 ? `El vehículo ${CONFIG.VEHICLE_ID} no existe en la API.` : error.message;
@@ -184,6 +193,44 @@ class AppControl {
     this.comandos.enviar(codigo, "boton");
   }
 
+  /** Interruptor (luz/sonido): si está apagado envía el comando de encender; si no, el de apagar. */
+  #alternar(clave) {
+    const def = this.#catalogo.interruptores().find((i) => i.clave === clave);
+    if (!def) return;
+    const comando = this.botones.estaEncendido(clave) ? def.cmdApagar : def.cmdEncender;
+    this.comandos.enviar(comando.codigo, `interruptor-${clave}`);
+  }
+
+  /** Aplica al interruptor el efecto de un comando confirmado (LUZ alterna; ACTIVAR/DESACTIVAR fijan). */
+  #aplicarInterruptor(nombreComando) {
+    const def = this.#catalogo.interruptorDe(nombreComando);
+    if (!def) return;
+    const encendido = def.encender === def.apagar
+      ? !this.botones.estaEncendido(def.clave)
+      : nombreComando === def.encender;
+    this.botones.setInterruptor(def.clave, encendido);
+    this.#guardarInterruptores();
+  }
+
+  #guardarInterruptores() {
+    const estado = Object.fromEntries(this.#catalogo.interruptores().map((i) => [i.clave, this.botones.estaEncendido(i.clave)]));
+    try {
+      sessionStorage.setItem(LLAVE_INTERRUPTORES, JSON.stringify(estado));
+    } catch {
+      /* sin almacenamiento: se conserva solo en memoria */
+    }
+  }
+
+  #restaurarInterruptores() {
+    let estado = {};
+    try {
+      estado = JSON.parse(sessionStorage.getItem(LLAVE_INTERRUPTORES) ?? "{}") ?? {};
+    } catch {
+      estado = {};
+    }
+    for (const i of this.#catalogo.interruptores()) this.botones.setInterruptor(i.clave, estado[i.clave] === true);
+  }
+
   #detener(fuente) {
     clearInterval(this.#repeticion);
     this.#repeticion = null;
@@ -204,7 +251,16 @@ class AppControl {
   }
 
   #alEstadoEnvio(e) {
-    if (e.codigo !== null && e.codigo !== undefined) this.botones.marcar(e.codigo, e.estado);
+    const interruptor = e.comando ? this.#catalogo.interruptorDe(e.comando) : null;
+    if (interruptor) {
+      this.botones.marcarInterruptor(interruptor.clave, e.estado);
+      // Sin WebSocket no llegará el evento de confirmación: se aplica con la respuesta HTTP.
+      if (e.estado === ESTADO_ENVIO.ACEPTADO && this.socket.estado !== ESTADO_WS.EN_LINEA) {
+        this.#aplicarInterruptor(e.comando);
+      }
+    } else if (e.codigo !== null && e.codigo !== undefined) {
+      this.botones.marcar(e.codigo, e.estado);
+    }
     const nombre = e.comando ?? (e.codigo !== null ? `código ${e.codigo}` : "");
     const repeticion = e.fuente === "joystick-repeticion";
 
@@ -245,6 +301,9 @@ class AppControl {
         this.actividad.agregar(`WSS estado_actual: último comando${cmd || " ninguno"}.`, "evento");
         break;
       case "movimiento_individual":
+        this.#aplicarInterruptor(evento.comando);
+        this.actividad.agregar(`WSS ${evento.tipo}${cmd}.`, "evento");
+        break;
       case "demo_inicio":
       case "demo_fin":
       case "demo_cancelada":
@@ -290,7 +349,7 @@ class AppControl {
   #actualizarClaveUI() {
     const tiene = this.auth.tieneClave;
     this.avisoClave.hidden = tiene;
-    this.btnClave.querySelector("span").textContent = tiene ? "Cambiar clave" : "Clave";
+    this.btnClave.querySelector(".btn-clave-texto").textContent = tiene ? "Cambiar" : "Clave";
   }
 
   // ------------------------------------------------------------------ estado de la vista

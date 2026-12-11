@@ -2,9 +2,12 @@
 <html lang="es" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Aplicación web de control del vehículo IoT (excavadora) mediante la API FastAPI en AWS.">
   <meta name="theme-color" content="#0b1d26">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://carro-iot-ketzenia.duckdns.org wss://carro-iot-ketzenia.duckdns.org http://localhost:8000 ws://localhost:8000; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
@@ -22,16 +25,21 @@
   <link rel="stylesheet" href="./assets/css/app.css">
 </head>
 <body>
-  <a class="visually-hidden-focusable salto" href="#zona-joystick">Saltar al control</a>
+  <a class="visually-hidden-focusable salto" href="#joystick">Saltar al joystick</a>
 
   <header class="app-header">
-    <img src="./assets/img/favicon.svg" alt="" width="40" height="40" class="app-logo">
+    <img src="./assets/img/favicon.svg" alt="" width="36" height="36" class="app-logo">
     <div class="app-titulo">
       <h1>Control IoT</h1>
       <p id="nombre-vehiculo" class="app-vehiculo">Cargando vehículo…</p>
     </div>
-    <button id="btn-clave" type="button" class="btn btn-outline-light btn-sm btn-clave">
-      <i class="bi bi-key" aria-hidden="true"></i> <span>Clave</span>
+    <button id="btn-actividad" type="button" class="btn btn-outline-light btn-icono" aria-controls="zona-actividad"
+            aria-expanded="false" title="Actividad y eventos WSS">
+      <i class="bi bi-list-ul" aria-hidden="true"></i><span class="visually-hidden">Actividad</span>
+      <span class="punto-nuevo" hidden></span>
+    </button>
+    <button id="btn-clave" type="button" class="btn btn-outline-light btn-icono" title="Clave de operador">
+      <i class="bi bi-key" aria-hidden="true"></i> <span class="btn-clave-texto">Clave</span>
     </button>
   </header>
 
@@ -43,46 +51,45 @@
     </div>
 
     <!-- Conectividad: tres verificaciones independientes -->
-    <section id="conectividad" class="tarjeta zona-conectividad" aria-labelledby="t-conectividad">
-      <h2 id="t-conectividad" class="tarjeta-titulo"><i class="bi bi-activity" aria-hidden="true"></i> Conectividad</h2>
+    <section id="conectividad" class="zona-conectividad" aria-label="Conectividad">
       <ul class="indicadores">
-        <li class="indicador" data-indicador="ws" data-estado="neutro">
+        <li class="indicador" data-indicador="ws" data-estado="neutro" title="WebSocket WSS del navegador">
           <span class="indicador-icono"><i class="bi bi-broadcast" aria-hidden="true"></i></span>
-          <span class="indicador-nombre">WebSocket WSS</span>
+          <span class="indicador-nombre"><span class="corto">WSS</span><span class="largo">WebSocket WSS</span></span>
           <strong class="indicador-estado" aria-live="polite">Desconectado</strong>
           <span class="indicador-detalle"></span>
         </li>
-        <li class="indicador" data-indicador="api" data-estado="pendiente">
+        <li class="indicador" data-indicador="api" data-estado="pendiente" title="Servidor AWS con las 21 APIs (GET /salud)">
           <span class="indicador-icono"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
-          <span class="indicador-nombre">Servidor AWS · 21 APIs</span>
+          <span class="indicador-nombre"><span class="corto">AWS</span><span class="largo">Servidor AWS · 21 APIs</span></span>
           <strong class="indicador-estado" aria-live="polite">Comprobando…</strong>
           <span class="indicador-detalle"></span>
         </li>
-        <li class="indicador" data-indicador="rds" data-estado="neutro">
+        <li class="indicador" data-indicador="rds" data-estado="neutro" title="Amazon RDS (diagnóstico del backend)">
           <span class="indicador-icono"><i class="bi bi-database-dash" aria-hidden="true"></i></span>
-          <span class="indicador-nombre">Amazon RDS</span>
+          <span class="indicador-nombre"><span class="corto">RDS</span><span class="largo">Amazon RDS</span></span>
           <strong class="indicador-estado" aria-live="polite">Sin verificar</strong>
           <span class="indicador-detalle"></span>
         </li>
       </ul>
-      <p class="nota-fisico"><i class="bi bi-info-circle" aria-hidden="true"></i>
-        Estos indicadores no confirman que el vehículo físico esté conectado.</p>
+      <p class="nota-fisico">Estos indicadores no confirman que el vehículo físico esté conectado.</p>
     </section>
 
     <!-- Movimiento: joystick + DETENER -->
-    <section id="zona-joystick" class="tarjeta zona-joystick" aria-labelledby="t-movimiento" tabindex="-1">
-      <h2 id="t-movimiento" class="tarjeta-titulo"><i class="bi bi-joystick" aria-hidden="true"></i> Movimiento</h2>
-      <div id="joystick" class="joystick deshabilitado" tabindex="0" role="slider"
-           aria-label="Joystick de movimiento: flechas para mover, soltar para detener"
-           aria-valuetext="Neutral" aria-disabled="true" data-direccion="neutral">
-        <span class="joystick-flecha" data-direccion="arriba" aria-hidden="true"><i class="bi bi-caret-up-fill"></i></span>
-        <span class="joystick-flecha" data-direccion="abajo" aria-hidden="true"><i class="bi bi-caret-down-fill"></i></span>
-        <span class="joystick-flecha" data-direccion="izquierda" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
-        <span class="joystick-flecha" data-direccion="derecha" aria-hidden="true"><i class="bi bi-arrow-clockwise"></i></span>
-        <span class="joystick-perilla" aria-hidden="true"></span>
+    <section class="zona-joystick" aria-labelledby="t-movimiento">
+      <h2 id="t-movimiento" class="visually-hidden">Movimiento</h2>
+      <div class="joystick-caja">
+        <div id="joystick" class="joystick deshabilitado" tabindex="0" role="slider"
+             aria-label="Joystick: arriba adelante, abajo atrás, lados girar; soltar para detener. Con teclado usa las flechas."
+             aria-valuetext="Neutral" aria-disabled="true" data-direccion="neutral">
+          <span class="joystick-flecha" data-direccion="arriba" aria-hidden="true"><i class="bi bi-caret-up-fill"></i></span>
+          <span class="joystick-flecha" data-direccion="abajo" aria-hidden="true"><i class="bi bi-caret-down-fill"></i></span>
+          <span class="joystick-flecha" data-direccion="izquierda" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
+          <span class="joystick-flecha" data-direccion="derecha" aria-hidden="true"><i class="bi bi-arrow-clockwise"></i></span>
+          <span class="joystick-perilla" aria-hidden="true"></span>
+        </div>
       </div>
-      <p class="joystick-ayuda">Arriba: adelante · Abajo: atrás · Lados: girar. Suelta para detener.</p>
-      <p id="estado-accion" class="estado-accion" role="status" aria-live="polite" data-estado="neutro">Sin acciones</p>
+      <p id="estado-accion" class="estado-accion" role="status" aria-live="polite" data-estado="neutro">Arriba: adelante · Abajo: atrás · Lados: girar</p>
       <button id="btn-detener" type="button" class="btn-detener" disabled>
         <i class="bi bi-stop-circle-fill" aria-hidden="true"></i>
         <span class="btn-detener-texto">DETENER</span>
@@ -91,26 +98,26 @@
     </section>
 
     <!-- Acciones del catálogo -->
-    <section class="tarjeta zona-botones" aria-labelledby="t-acciones">
-      <h2 id="t-acciones" class="tarjeta-titulo"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Acciones</h2>
+    <section class="zona-botones" aria-labelledby="t-acciones">
+      <h2 id="t-acciones" class="visually-hidden">Acciones</h2>
       <div id="botones" class="botones-grid">
         <p class="text-secondary small mb-0">Cargando catálogo…</p>
       </div>
     </section>
 
     <!-- DEMO existentes -->
-    <section id="zona-demo" class="tarjeta zona-demo" aria-labelledby="t-demo">
-      <h2 id="t-demo" class="tarjeta-titulo"><i class="bi bi-play-circle" aria-hidden="true"></i> DEMO</h2>
-      <label for="demo-select" class="form-label small text-secondary">DEMO registrada en la API</label>
-      <select id="demo-select" class="form-select" disabled>
-        <option value="">Cargando…</option>
-      </select>
-      <div class="demo-acciones">
-        <button id="btn-demo-iniciar" type="button" class="btn btn-success" disabled>
-          <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar
+    <section id="zona-demo" class="zona-demo" aria-labelledby="t-demo">
+      <h2 id="t-demo" class="visually-hidden">DEMO</h2>
+      <div class="demo-fila">
+        <label for="demo-select" class="visually-hidden">DEMO registrada en la API</label>
+        <select id="demo-select" class="form-select form-select-sm" disabled>
+          <option value="">Cargando DEMO…</option>
+        </select>
+        <button id="btn-demo-iniciar" type="button" class="btn btn-success btn-sm" disabled title="Iniciar DEMO">
+          <i class="bi bi-play-fill" aria-hidden="true"></i><span class="demo-btn-texto"> Iniciar</span>
         </button>
-        <button id="btn-demo-cancelar" type="button" class="btn btn-outline-danger" disabled>
-          <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+        <button id="btn-demo-cancelar" type="button" class="btn btn-outline-danger btn-sm" disabled title="Cancelar DEMO">
+          <i class="bi bi-x-circle" aria-hidden="true"></i><span class="demo-btn-texto"> Cancelar</span>
         </button>
       </div>
       <div class="progress" role="progressbar" aria-label="Avance de la DEMO" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -119,9 +126,14 @@
       <p id="demo-estado" class="demo-estado" aria-live="polite">Sin DEMO en ejecución.</p>
     </section>
 
-    <!-- Actividad -->
-    <section id="zona-actividad" class="tarjeta zona-actividad" aria-labelledby="t-actividad">
-      <h2 id="t-actividad" class="tarjeta-titulo"><i class="bi bi-list-ul" aria-hidden="true"></i> Actividad</h2>
+    <!-- Actividad: panel deslizable en celular, columna en escritorio ancho -->
+    <section id="zona-actividad" class="zona-actividad" aria-labelledby="t-actividad">
+      <div class="actividad-cabecera">
+        <h2 id="t-actividad" class="tarjeta-titulo"><i class="bi bi-list-ul" aria-hidden="true"></i> Actividad</h2>
+        <button id="btn-cerrar-actividad" type="button" class="btn btn-sm btn-outline-light" aria-label="Cerrar actividad">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
       <dl class="ultimo-evento" aria-label="Último evento WebSocket recibido">
         <div><dt>Evento WSS</dt><dd id="ev-tipo">—</dd></div>
         <div><dt>Comando</dt><dd id="ev-comando">—</dd></div>
@@ -130,6 +142,7 @@
       </dl>
       <ol id="mensajes" class="mensajes" aria-live="polite" aria-relevant="additions"></ol>
     </section>
+    <div id="fondo-actividad" class="fondo-actividad" hidden></div>
   </main>
 
   <footer class="app-footer">
