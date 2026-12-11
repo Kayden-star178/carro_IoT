@@ -402,6 +402,92 @@ Usa `https://<tu-dominio>` y `wss://<tu-dominio>`; nunca `localhost`.
 
 ---
 
+## Firmware ESP8266 de la excavadora (examen 3.1)
+
+`firmware/excavadora_wss/excavadora_wss.ino` — un solo programa con WiFiManager, cliente WSS,
+procesamiento JSON y control de 2×74HC595 en cascada que accionan los PC817 del control remoto.
+
+```
+Swagger (HTTPS /docs) → POST → FastAPI (EC2) ↔ RDS → evento WSS → ESP8266 → 74HC595 → PC817 → botón del control
+```
+
+### Preparación
+
+1. Ejecuta `sql/datos_excavadora.sql` en Workbench (usuario administrador). Crea la excavadora,
+   su catálogo y una DEMO, y muestra `id_vehiculo` e `id_demo`.
+2. En el sketch ajusta `VEHICULO_ID` con ese `id_vehiculo` (y `WS_HOST` si cambia el dominio).
+3. Arduino IDE: placa **Adafruit Feather HUZZAH ESP8266**; bibliotecas **WiFiManager** (tzapu),
+   **WebSockets** (Markus Sattler) y **ArduinoJson** 7.
+
+### Correspondencia comando → salida → botón
+
+| Código | Comando | 74HC595 | Botón del control | Tipo |
+|---|---|---|---|---|
+| 0 | DETENER | — | — | Libera todo |
+| 1 | ADELANTE | bit 10 (B·QC) | A Forward | Mantener |
+| 2 | ATRAS | bit 11 (B·QD) | B Backwards | Mantener |
+| 3 | GIRAR_IZQUIERDA | bit 7 (A·QH) | G Crawler turn left | Mantener |
+| 4 | GIRAR_DERECHA | bit 4 (A·QE) | H Crawler turn right | Mantener |
+| 7 | SUBIR_BRAZO | bit 6 (A·QG) | E Unload | Mantener |
+| 8 | BAJAR_BRAZO | bit 5 (A·QF) | F Excavate | Mantener |
+| 9 | LUZ | bit 0 (A·QA) | J Light on/off | Pulso 150 ms |
+| 10 | ACTIVAR_SONIDO | bit 3 (A·QD) | K Music on/off | Pulso (solo si está apagada) |
+| 11 | DESACTIVAR_SONIDO | bit 3 (A·QD) | K Music on/off | Pulso (solo si está encendida) |
+| 13 | GIRAR_CABINA_IZQUIERDA | bit 12 (B·QE) | C Turntable turn left | Mantener |
+| 14 | GIRAR_CABINA_DERECHA | bit 9 (B·QB) | D Turntable turn right | Mantener |
+| 15 | VELOCIDAD | bit 1 (A·QB) | I Speed switch | Pulso 150 ms |
+
+No disponibles en este modelo (declarar al docente): MOVER_IZQUIERDA / MOVER_DERECHA (sin
+traslación lateral) y CONTROL REMOTO (sin interfaz electrónica segura para el botón M).
+
+"Mantener" dura 1000 ms en un movimiento individual (el POST no trae duración) y `duracion_ms`
+en un paso de DEMO; nunca más de 5000 ms.
+
+### Tratamiento de eventos WSS
+
+| `tipo` | Acción del firmware |
+|---|---|
+| `estado_actual` | Solo informa; **nunca** se ejecuta (llega al conectar o reconectar) |
+| `movimiento_individual` | Ejecuta `codigo` 1000 ms |
+| `demo_inicio` | Salidas en reposo |
+| `demo_movimiento` | Ejecuta `codigo` durante `datos.duracion_ms`; la pausa la marca el servidor |
+| `demo_fin`, `demo_cancelada`, `demo_error`, `detener` | Libera todas las salidas |
+| otro `id_vehiculo`, código desconocido, mensaje repetido | Se ignora |
+
+Un mensaje repetido se reconoce por `tipo + marca_temporal + datos.indice`: una retransmisión no
+se ejecuta dos veces, pero un POST nuevo del mismo comando sí (marca temporal distinta).
+
+### Seguridad
+
+- Al arrancar, las salidas se ponen en 0 antes de iniciar Serial y Wi-Fi.
+- Una sola salida activa a la vez: antes de cada orden nueva se libera la anterior (40 ms de pausa).
+- Toda pulsación tiene un límite de tiempo; al vencer se libera sola.
+- Pérdida de Wi-Fi o WSS, error, cancelación o restablecimiento → salidas en 0. Al reconectar
+  espera una orden nueva.
+- Paro inmediato: `POST /vehiculos/{id}/movimientos` con `{"codigo": 0}`, `POST /vehiculos/{id}/demos/cancelar`
+  durante una DEMO, `0` en el Monitor Serie o el interruptor del vehículo.
+
+### Wi-Fi (WiFiManager)
+
+- Sin contraseñas en el firmware. Si no hay red guardada, abre el portal **Excavadora-IoT**:
+  conéctate desde el teléfono y elige la red de 2.4 GHz.
+- Restablecer: `R`/`r` en el Monitor Serie, o GPIO5 a GND durante 5 s.
+- Monitor Serie (115200): chip, MAC, red, IP, RSSI, estado WSS y las etiquetas
+  `[RECIBIDO]`, `[ACTIVANDO]`, `[LIBERADO]`, `[IGNORADO]`, `[ERROR]`. `s` muestra el estado.
+
+### Notas eléctricas
+
+- **Niveles lógicos:** el ESP8266 entrega 3.3 V. Alimenta los 74HC595 a **3.3 V** (funcionan
+  de 2 a 6 V); a 5 V un 74HC595 puede no reconocer 3.3 V como nivel alto (usa 74HCT595 si deben ir a 5 V).
+- **PC817:** resistencia en serie con el LED de cada optoacoplador; con 3.3 V, 330 Ω ≈ 6 mA
+  (dentro del límite por salida del 74HC595 y del total del chip).
+- **Aislamiento:** el lado del transistor de cada PC817 va solo a los contactos del botón del control;
+  ninguna tierra ni alimentación del control se une al ESP8266. Ningún motor se alimenta desde GPIO.
+- **Arranque sin pulsos:** para que los 595 no muestren valores aleatorios al energizarse, conecta
+  OE a VCC con 10 kΩ y a un GPIO libre, y pon ese pin en `PIN_OE`; MR va a VCC.
+
+---
+
 ## Seguridad
 
 - Credenciales solo en variables de entorno (`.env`, excluido por `.gitignore`).
