@@ -38,7 +38,7 @@ export class VistaDemo {
     }
     for (const d of demos) {
       const opcion = crear("option", {
-        texto: d.activo ? d.nombre : `${d.nombre} (inactiva)`,
+        texto: `${d.nombre}${d.tipo === "PRIVADA" ? " · mía" : ""}${d.activo ? "" : " (inactiva)"}`,
         attrs: { value: String(d.id_demo) },
       });
       if (!d.activo) opcion.disabled = true;

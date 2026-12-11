@@ -101,6 +101,49 @@ export class VehiculoApi {
     };
   }
 
+  /** POST /vehiculos/{id}/ws-ticket -> URL wss con ticket de un solo uso (30 s) */
+  async urlWebSocket() {
+    const { datos } = await this.#http.post(ENDPOINTS.ticketWs(this.#idv), undefined, { autenticado: true });
+    if (typeof datos?.websocket !== "string" || !/^wss?:\/\//.test(datos.websocket)) {
+      throw new Error("Respuesta de ticket no válida.");
+    }
+    return datos.websocket;
+  }
+
+  // ------------------------- editor de DEMO -------------------------
+  async crearDemo(nombre, descripcion) {
+    const { datos } = await this.#http.post(ENDPOINTS.demos(this.#idv), { nombre, descripcion }, { autenticado: true });
+    return validar.demo(datos);
+  }
+
+  async actualizarDemo(idDemo, cambios) {
+    const { datos } = await this.#http.post(`${ENDPOINTS.demo(this.#idv, idDemo)}/actualizar`, cambios, { autenticado: true });
+    return validar.demo(datos);
+  }
+
+  async eliminarDemo(idDemo) {
+    await this.#http.post(`${ENDPOINTS.demo(this.#idv, idDemo)}/eliminar`, undefined, { autenticado: true });
+  }
+
+  async pasosDemo(idDemo) {
+    const { datos } = await this.#http.get(ENDPOINTS.pasosDemo(this.#idv, idDemo));
+    return validar.lista(datos, validar.pasoDemo);
+  }
+
+  async agregarPaso(idDemo, paso) {
+    const { datos } = await this.#http.post(ENDPOINTS.pasosDemo(this.#idv, idDemo), paso, { autenticado: true });
+    return validar.pasoDemo(datos);
+  }
+
+  async actualizarPaso(idDemo, idPaso, cambios) {
+    const { datos } = await this.#http.post(`${ENDPOINTS.pasosDemo(this.#idv, idDemo)}/${idPaso}/actualizar`, cambios, { autenticado: true });
+    return validar.pasoDemo(datos);
+  }
+
+  async eliminarPaso(idDemo, idPaso) {
+    await this.#http.post(`${ENDPOINTS.pasosDemo(this.#idv, idDemo)}/${idPaso}/eliminar`, undefined, { autenticado: true });
+  }
+
   /** POST /vehiculos/{id}/demos/cancelar -> 200 (409 si no hay DEMO en ejecución) */
   async cancelarDemo() {
     await this.#http.post(ENDPOINTS.cancelarDemo(this.#idv), undefined, { autenticado: true });

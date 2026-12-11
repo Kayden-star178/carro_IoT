@@ -29,7 +29,8 @@ petición se autoriza **sobre la unidad concreta** que intenta usar.
 | Estado, historial, WebSocket | ✅ | 🔐 soporte | ✅ | ❌ 404 | ✅ | ✅ |
 | Movimientos | ✅ | 🔐 soporte | ✅ | ❌ 404 | ✅ sin VELOCIDAD | ❌ |
 | Ver y ejecutar DEMO | ✅ | 🔐 soporte | ✅ | ❌ 404 | ❌ | ❌ |
-| Editar DEMO de fábrica | ✅ | 🔐 soporte | ❌ (editor privado: etapa 6) | ❌ | ❌ | ❌ |
+| Editar DEMO de fábrica | ✅ | 🔐 soporte | ❌ | ❌ | ❌ | ❌ |
+| Crear/editar DEMO privadas (etapa 6) | — | — | ✅ solo las suyas | ❌ | ❌ | ❌ |
 | Informar conexión | ✅ | 🔐 soporte | ❌ | ❌ | ❌ | ✅ |
 | Editar unidad, catálogo, baja | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 
@@ -123,9 +124,10 @@ su contraseña.
 
 ## Pruebas realizadas (copia local MySQL 8 con las migraciones aplicadas)
 
-- `pruebas_43.py`: **103 pruebas** de inicio de sesión, RBAC, autorización por unidad, soporte,
+- `pruebas_43.py`: **97 pruebas** de inicio de sesión, RBAC, autorización por unidad, soporte,
   reasignación, WebSocket con ticket, invitados (reserva exclusiva, VELOCIDAD, expiración con
   DETENER), clave de dispositivo, baja lógica, cuentas, bitácora y panel. Todas pasan.
+  (En la etapa 4 se informó por error «103»: ese número incluía las 6 de `MODO_LEGADO=0`.)
 - Con `MODO_LEGADO=0`: 6 pruebas de rechazo de acceso anónimo y de `X-API-Key`. Todas pasan.
 - Regresión de la app actual contra la API nueva: Control **70/70**, Monitoreo **40/40**, sin
   errores de consola.

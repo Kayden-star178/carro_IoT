@@ -13,7 +13,9 @@ from app.models.demo import (
     MovimientoDemoActualizar,
     MovimientoDemoCrear,
 )
-from app.routers.dependencias import ContenedorDep, IdDemo, IdMovimiento, IdVehiculo, acceso, sp
+import asyncio
+
+from app.routers.dependencias import ActorOpcional, ContenedorDep, IdDemo, IdMovimiento, IdVehiculo, acceso, sp
 
 router = APIRouter(prefix="/vehiculos/{id_vehiculo}/demos", tags=["DEMO"])
 router_movimientos = APIRouter(prefix="/vehiculos/{id_vehiculo}/demos/{id_demo}/movimientos",
@@ -28,11 +30,11 @@ def _sin_demo_activa(c, id_demo: int) -> None:
 # ======================= DEMO =======================
 @router.get("", response_model=list[Demo], summary="DEMO del vehículo",
             dependencies=[acceso(Accion.DEMO_VER)],
-            description="Lista vacía si el vehículo no tiene DEMO; 404 si no existe."
+            description="DEMO de fábrica y, para un comprador, también SUS DEMO privadas. `editable` indica si quien consulta puede modificarla."
                         + sp("sp_obtener_vehiculo", "sp_obtener_demos"),
             responses=respuestas_error(404, 503))
-def listar_demos(id_vehiculo: IdVehiculo, c: ContenedorDep):
-    return c.demos.listar(id_vehiculo)
+def listar_demos(id_vehiculo: IdVehiculo, c: ContenedorDep, actor: ActorOpcional):
+    return c.demos.listar(id_vehiculo, actor)
 
 
 @router.get("/ejecucion", response_model=EjecucionDemo, summary="DEMO en ejecución",
@@ -45,11 +47,11 @@ def ejecucion_actual(id_vehiculo: IdVehiculo, c: ContenedorDep):
 
 @router.post("", response_model=Demo, status_code=status.HTTP_201_CREATED, summary="Crear DEMO",
              dependencies=[acceso(Accion.DEMO_EDITAR)],
-             description="Crea una DEMO vacía; agrega sus movimientos con *Movimientos DEMO*."
+             description="Administrador: DEMO de fábrica. Comprador: DEMO **privada** en su unidad (máximo 20). Agrega sus pasos con *Movimientos DEMO*."
                          + sp("sp_obtener_vehiculo", "sp_crear_demo", "sp_obtener_demos"),
              responses=respuestas_error(401, 403, 404, 422, 503))
-def crear_demo(id_vehiculo: IdVehiculo, datos: DemoCrear, c: ContenedorDep):
-    return c.demos.crear(id_vehiculo, datos)
+def crear_demo(id_vehiculo: IdVehiculo, datos: DemoCrear, c: ContenedorDep, actor: ActorOpcional):
+    return c.demos.crear(id_vehiculo, datos, actor)
 
 
 @router.post("/cancelar", response_model=EjecucionDemo, summary="Cancelar la DEMO en ejecución",
@@ -78,7 +80,8 @@ async def cancelar_demo(id_vehiculo: IdVehiculo, c: ContenedorDep):
                       "sp_obtener_comandos_vehiculo", "sp_obtener_estado", "sp_actualizar_estado")
              ),
              responses=respuestas_error(401, 403, 404, 409, 422, 503))
-async def iniciar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
+async def iniciar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep, actor: ActorOpcional):
+    await asyncio.to_thread(c.demos.autorizar, actor, id_vehiculo, id_demo)   # privada: solo su dueño
     demo, movimientos = await c.ejecutor_demos.iniciar(id_vehiculo, id_demo)
     return DemoInicioRespuesta(
         mensaje="DEMO iniciada; conéctate al WebSocket para recibir los movimientos.",
@@ -94,19 +97,19 @@ async def iniciar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDe
              description="Modifica solo los campos enviados." + sp("sp_obtener_demos", "sp_actualizar_demo"),
              responses=respuestas_error(401, 403, 404, 409, 422, 503))
 def actualizar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, cambios: DemoActualizar,
-                    c: ContenedorDep):
+                    c: ContenedorDep, actor: ActorOpcional):
     _sin_demo_activa(c, id_demo)
-    return c.demos.actualizar(id_vehiculo, id_demo, cambios)
+    return c.demos.actualizar(id_vehiculo, id_demo, cambios, actor)
 
 
 @router.post("/{id_demo}/eliminar", response_model=MensajeRespuesta, summary="Eliminar DEMO",
-             dependencies=[acceso(Accion.ELIMINAR)],
-             description="**Requiere clave de administrador.** Elimina la DEMO y sus movimientos."
+             dependencies=[acceso(Accion.DEMO_EDITAR)],
+             description="DEMO privada: su dueño la da de baja (lógica). DEMO de fábrica: solo un Administrador."
                          + sp("sp_obtener_demos", "sp_eliminar_demo"),
              responses=respuestas_error(401, 403, 404, 409, 503))
-def eliminar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
+def eliminar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep, actor: ActorOpcional):
     _sin_demo_activa(c, id_demo)
-    c.demos.eliminar(id_vehiculo, id_demo)
+    c.demos.eliminar(id_vehiculo, id_demo, actor)
     return MensajeRespuesta(mensaje=f"DEMO {id_demo} eliminada.")
 
 
@@ -116,8 +119,8 @@ def eliminar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
                         dependencies=[acceso(Accion.DEMO_VER)],
                         description="Ordenados por `orden`." + sp("sp_obtener_demos", "sp_obtener_movimientos_demo"),
                         responses=respuestas_error(404, 503))
-def listar_movimientos(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
-    return c.demos.listar_movimientos(id_vehiculo, id_demo)
+def listar_movimientos(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep, actor: ActorOpcional):
+    return c.demos.listar_movimientos(id_vehiculo, id_demo, actor)
 
 
 @router_movimientos.post("", response_model=MovimientoDemo, status_code=status.HTTP_201_CREATED,
@@ -129,9 +132,9 @@ def listar_movimientos(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDe
                                           "sp_agregar_movimiento_demo", "sp_obtener_movimientos_demo"),
                          responses=respuestas_error(401, 403, 404, 409, 422, 503))
 def agregar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, datos: MovimientoDemoCrear,
-                       c: ContenedorDep):
+                       c: ContenedorDep, actor: ActorOpcional):
     _sin_demo_activa(c, id_demo)
-    return c.demos.agregar_movimiento(id_vehiculo, id_demo, datos)
+    return c.demos.agregar_movimiento(id_vehiculo, id_demo, datos, actor)
 
 
 @router_movimientos.post("/{id_movimiento}/actualizar", response_model=MovimientoDemo,
@@ -141,19 +144,19 @@ def agregar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, datos: Movimien
                                      + sp("sp_obtener_movimientos_demo", "sp_actualizar_movimiento_demo"),
                          responses=respuestas_error(401, 403, 404, 409, 422, 503))
 def actualizar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, id_movimiento: IdMovimiento,
-                          cambios: MovimientoDemoActualizar, c: ContenedorDep):
+                          cambios: MovimientoDemoActualizar, c: ContenedorDep, actor: ActorOpcional):
     _sin_demo_activa(c, id_demo)
-    return c.demos.actualizar_movimiento(id_vehiculo, id_demo, id_movimiento, cambios)
+    return c.demos.actualizar_movimiento(id_vehiculo, id_demo, id_movimiento, cambios, actor)
 
 
 @router_movimientos.post("/{id_movimiento}/eliminar", response_model=MensajeRespuesta,
                          summary="Eliminar movimiento de la DEMO",
-                         dependencies=[acceso(Accion.ELIMINAR)],
-                         description="**Requiere clave de administrador.**"
+                         dependencies=[acceso(Accion.DEMO_EDITAR)],
+                         description="Solo quien puede editar la DEMO (dueño de la privada o Administrador en las de fábrica)."
                                      + sp("sp_obtener_movimientos_demo", "sp_eliminar_movimiento_demo"),
                          responses=respuestas_error(401, 403, 404, 409, 503))
 def eliminar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, id_movimiento: IdMovimiento,
-                        c: ContenedorDep):
+                        c: ContenedorDep, actor: ActorOpcional):
     _sin_demo_activa(c, id_demo)
-    c.demos.eliminar_movimiento(id_vehiculo, id_demo, id_movimiento)
+    c.demos.eliminar_movimiento(id_vehiculo, id_demo, id_movimiento, actor)
     return MensajeRespuesta(mensaje=f"Movimiento {id_movimiento} eliminado de la DEMO {id_demo}.")

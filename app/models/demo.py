@@ -31,6 +31,9 @@ class Demo(ModeloSalida):
     nombre: str
     descripcion: str | None = None
     activo: bool
+    tipo: str = Field(default="FABRICA", description="FABRICA o PRIVADA (de un comprador).")
+    id_propietario: int | None = None
+    editable: bool = Field(default=False, description="Si quien consulta puede editarla.")
 
 
 class MovimientoDemoCrear(ModeloBase):

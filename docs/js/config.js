@@ -1,5 +1,5 @@
-// Configuración pública de la aplicación de Control. NO contiene secretos:
-// la clave X-API-Key la escribe el operador en tiempo de ejecución (ver domain/auth-store.js).
+// Configuración pública de la aplicación de Control. NO contiene secretos: cada persona inicia
+// sesión y el token vive solo en sessionStorage (ver domain/sesion-store.js).
 
 const API_AWS = "https://carro-iot-ketzenia.duckdns.org";
 const WS_AWS = "wss://carro-iot-ketzenia.duckdns.org";
@@ -46,4 +46,11 @@ export const ENDPOINTS = Object.freeze({
   iniciarDemo: (idv, idDemo) => `/vehiculos/${idv}/demos/${idDemo}/iniciar`,
   cancelarDemo: (idv) => `/vehiculos/${idv}/demos/cancelar`,
   websocket: (idv) => `/ws/vehiculos/${idv}`,
+  ticketWs: (idv) => `/vehiculos/${idv}/ws-ticket`,
+  demo: (idv, idDemo) => `/vehiculos/${idv}/demos/${idDemo}`,
+  pasosDemo: (idv, idDemo) => `/vehiculos/${idv}/demos/${idDemo}/movimientos`,
+  login: () => "/auth/login",
+  logout: () => "/auth/logout",
+  misVehiculos: () => "/mis-vehiculos",
+  unidadesAdmin: () => "/admin/unidades",
 });

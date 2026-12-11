@@ -1,4 +1,4 @@
-// Cliente HTTP único: URL base, headers, timeout, parseo JSON y errores amigables.
+// Cliente HTTP único: URL base, sesión (Authorization: Bearer), timeout, parseo JSON y errores amigables.
 
 export class ApiError extends Error {
   /**
@@ -16,8 +16,8 @@ export class ApiError extends Error {
 
 const MENSAJES_HTTP = {
   400: "Solicitud inválida.",
-  401: "Falta la clave de operador.",
-  403: "La clave de operador no es válida o no tiene permiso.",
+  401: "Tu sesión terminó. Inicia sesión de nuevo.",
+  403: "Tu cuenta no tiene permiso para esta operación.",
   404: "El recurso no existe.",
   409: "La operación entra en conflicto con el estado actual.",
   422: "Los datos enviados no son válidos.",
@@ -30,15 +30,17 @@ const MENSAJES_HTTP = {
 export class HttpClient {
   #baseUrl;
   #timeoutMs;
-  #obtenerClave;
+  #obtenerToken;
+  #alNoAutorizado;
 
   /**
-   * @param {{baseUrl: string, timeoutMs: number, obtenerClave: () => string|null}} opciones
+   * @param {{baseUrl: string, timeoutMs: number, obtenerToken: () => string|null, alNoAutorizado?: () => void}} opciones
    */
-  constructor({ baseUrl, timeoutMs, obtenerClave }) {
+  constructor({ baseUrl, timeoutMs, obtenerToken, alNoAutorizado }) {
     this.#baseUrl = baseUrl.replace(/\/$/, "");
     this.#timeoutMs = timeoutMs;
-    this.#obtenerClave = obtenerClave;
+    this.#obtenerToken = obtenerToken;
+    this.#alNoAutorizado = alNoAutorizado ?? (() => {});
   }
 
   get(ruta, opciones = {}) {
@@ -52,11 +54,10 @@ export class HttpClient {
   async #solicitar(metodo, ruta, { cuerpo, autenticado = false, timeoutMs = this.#timeoutMs } = {}) {
     const headers = { Accept: "application/json" };
     if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
-    if (autenticado) {
-      const clave = this.#obtenerClave();
-      if (!clave) throw new ApiError(MENSAJES_HTTP[401], { status: 401, codigo: "sin_clave" });
-      headers["X-API-Key"] = clave;
-    }
+    // La sesión viaja en TODAS las peticiones (las lecturas también requieren permiso sobre la unidad).
+    const token = this.#obtenerToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    else if (autenticado) throw new ApiError(MENSAJES_HTTP[401], { status: 401, codigo: "sin_sesion" });
 
     const control = new AbortController();
     const temporizador = setTimeout(() => control.abort(), timeoutMs);
@@ -81,6 +82,7 @@ export class HttpClient {
     }
 
     const datos = await this.#leerJson(respuesta);
+    if (respuesta.status === 401 && token) this.#alNoAutorizado();
     if (!respuesta.ok) {
       throw new ApiError(this.#mensajeError(respuesta.status, datos), {
         status: respuesta.status,

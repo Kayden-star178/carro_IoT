@@ -32,6 +32,22 @@ export function demo(dato) {
     nombre: texto(dato.nombre, 80),
     descripcion: texto(dato.descripcion, 255),
     activo: booleano(dato.activo),
+    tipo: dato.tipo === "PRIVADA" ? "PRIVADA" : "FABRICA",
+    editable: dato.editable === true,
+  };
+}
+
+/** GET /vehiculos/{id}/demos/{id}/movimientos */
+export function pasoDemo(dato) {
+  if (!dato || !esEntero(dato.id_demo_movimiento) || !esEntero(dato.id_comando) || !esEntero(dato.orden)) return null;
+  return {
+    id: dato.id_demo_movimiento,
+    orden: dato.orden,
+    id_comando: dato.id_comando,
+    comando: texto(dato.comando, 60),
+    codigo: esEntero(dato.codigo) ? dato.codigo : null,
+    duracion_ms: esEntero(dato.duracion_ms) ? dato.duracion_ms : 0,
+    pausa_ms: esEntero(dato.pausa_ms) ? dato.pausa_ms : 0,
   };
 }
 

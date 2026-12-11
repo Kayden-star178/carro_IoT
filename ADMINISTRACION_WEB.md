@@ -42,7 +42,7 @@ HTML.
 
 ## Pruebas (Chrome con Playwright, contra la API y la copia MySQL 8 migrada)
 
-`prueba_admin_web.py`, **33 verificaciones**, todas correctas:
+`prueba_admin_web.py`, **32 verificaciones**, todas correctas:
 
 - inicio de sesión: error genérico, rechazo a Usuarios, el token sin la contraseña;
 - indicadores comparados con RDS;

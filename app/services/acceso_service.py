@@ -31,8 +31,9 @@ PERMISOS: dict[TipoActor, frozenset[Accion]] = {
     TipoActor.LEGADO_ADMIN: frozenset(Accion),
     TipoActor.LEGADO_OPERADOR: frozenset(Accion) - {Accion.ELIMINAR},
     TipoActor.ADMIN: frozenset(Accion),
+    # DEMO_EDITAR en su unidad: DemoService limita la edición a SUS DEMO privadas.
     TipoActor.USUARIO: frozenset({Accion.FICHA, Accion.VER, Accion.CONTROLAR,
-                                  Accion.DEMO_VER, Accion.DEMO_EJECUTAR}),
+                                  Accion.DEMO_VER, Accion.DEMO_EJECUTAR, Accion.DEMO_EDITAR}),
     TipoActor.INVITADO: frozenset({Accion.FICHA, Accion.VER, Accion.CONTROLAR}),
     TipoActor.DISPOSITIVO: frozenset({Accion.FICHA, Accion.VER, Accion.CONEXION}),
 }

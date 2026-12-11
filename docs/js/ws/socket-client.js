@@ -12,6 +12,7 @@ export const ESTADO_WS = Object.freeze({
 });
 
 const CIERRE_VEHICULO_INEXISTENTE = 4404;
+const CIERRE_SIN_PERMISO = 4403;   // perdió el acceso a la unidad (reasignada, soporte revocado…)
 
 export class SocketClient extends Emisor {
   #url;
@@ -24,11 +25,17 @@ export class SocketClient extends Emisor {
   #temporizadorReintento = null;
   #temporizadorPing = null;
   #manual = false;
+  #obtenerUrl;
   estado = ESTADO_WS.DESCONECTADO;
 
-  constructor({ url, idVehiculo, pingMs, reintentoMinMs, reintentoMaxMs }) {
+  /**
+   * obtenerUrl (opcional): función async que devuelve la URL con un ticket NUEVO de un solo uso
+   * (POST /vehiculos/{id}/ws-ticket). Se llama en cada conexión y reconexión.
+   */
+  constructor({ url, idVehiculo, pingMs, reintentoMinMs, reintentoMaxMs, obtenerUrl }) {
     super();
     this.#url = url;
+    this.#obtenerUrl = obtenerUrl ?? null;
     this.#idVehiculo = idVehiculo;
     this.#pingMs = pingMs;
     this.#minMs = reintentoMinMs;
@@ -65,11 +72,29 @@ export class SocketClient extends Emisor {
     this.#abrir(true);
   }
 
-  #abrir(esReintento) {
+  async #abrir(esReintento) {
     this.#cambiar(esReintento ? ESTADO_WS.RECONECTANDO : ESTADO_WS.CONECTANDO, { intento: this.#intentos + 1 });
+    let url = this.#url;
+    if (this.#obtenerUrl) {
+      try {
+        url = await this.#obtenerUrl();
+      } catch (error) {
+        this.emit("error", `No se pudo pedir el ticket del WebSocket: ${error?.message ?? "error"}`);
+        if (error?.status === 401) return;           // sesión terminada: la app vuelve al inicio de sesión
+        if (error?.status === 403 || error?.status === 404) {
+          this.#manual = true;
+          this.#cambiar(ESTADO_WS.DESCONECTADO, { codigo: error.status });
+          this.emit("sin_acceso", error.message);
+          return;
+        }
+        this.#programarReintento();
+        return;
+      }
+      if (this.#manual) return;
+    }
     let ws;
     try {
-      ws = new WebSocket(this.#url);
+      ws = new WebSocket(url);
     } catch (error) {
       this.emit("error", "URL de WebSocket inválida.");
       this.#programarReintento();
@@ -99,6 +124,12 @@ export class SocketClient extends Emisor {
       }
       if (cierre.code === CIERRE_VEHICULO_INEXISTENTE) {
         this.emit("error", `El vehículo ${this.#idVehiculo} no existe en la API.`);
+      }
+      if (cierre.code === CIERRE_SIN_PERMISO) {
+        this.#manual = true;
+        this.#cambiar(ESTADO_WS.DESCONECTADO, { codigo: cierre.code });
+        this.emit("sin_acceso", "Ya no tienes acceso a esta unidad.");
+        return;
       }
       this.#programarReintento(cierre.code);
     });

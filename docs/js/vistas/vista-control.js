@@ -20,14 +20,14 @@ export class VistaControl {
   #joystickMoviendo = false;
 
   /**
-   * @param {{api, auth, socket, actividad, dialogo}} compartidos  servicios creados por el armazón
+   * @param {{api, auth, socket, actividad, alSesionTerminada}} compartidos  servicios creados por el armazón
    */
-  constructor({ api, auth, socket, actividad, dialogo }) {
+  constructor({ api, auth, socket, actividad, alSesionTerminada }) {
     this.api = api;
     this.auth = auth;
     this.socket = socket;
     this.actividad = actividad;
-    this.dialogo = dialogo;
+    this.alSesionTerminada = alSesionTerminada ?? (() => {});
     this.demo = new DemoService(this.api);
     this.comandos = new CommandService({
       api: this.api,
@@ -44,15 +44,12 @@ export class VistaControl {
       alCancelar: () => this.comandos.detener("demo"),
     });
     this.btnDetener = $("#btn-detener");
-    this.btnClave = $("#btn-clave");
-    this.avisoClave = $("#aviso-clave");
     this.estadoAccion = $("#estado-accion");
     this.nombreVehiculo = $("#nombre-vehiculo");
   }
 
   async iniciar() {
     this.#conectarEventos();
-    this.#actualizarClaveUI();
     this.#actualizarHabilitacion();
     await this.#cargarDatos();
   }
@@ -82,7 +79,7 @@ export class VistaControl {
       this.actividad.agregar("Catálogo de comandos cargado desde la API.", "ok");
     } catch (error) {
       this.#datosCargados = false;
-      const motivo = error?.status === 404 ? `El vehículo ${CONFIG.VEHICLE_ID} no existe en la API.` : error.message;
+      const motivo = error?.status === 404 ? `El vehículo ${this.api.idVehiculo} no existe en la API.` : error.message;
       this.nombreVehiculo.textContent = "Vehículo no disponible";
       this.actividad.agregar(`No se pudieron cargar los datos: ${motivo} Reintento en ${REINTENTO_CARGA_MS / 1000} s.`, "error");
       setTimeout(() => this.#cargarDatos(), REINTENTO_CARGA_MS);
@@ -105,7 +102,9 @@ export class VistaControl {
     // DETENER (botón y tecla Escape) con prioridad absoluta.
     this.btnDetener.addEventListener("click", () => this.#detener("detener"));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !$("#dlg-clave").open) this.#detener("tecla Escape");
+      if (e.key === "Escape" && !document.querySelector("dialog[open]") && document.body.dataset.vista === "control") {
+        this.#detener("tecla Escape");
+      }
     });
 
     // Resultado de cada envío
@@ -118,10 +117,6 @@ export class VistaControl {
       this.#actualizarHabilitacion();
     });
     this.demo.on("operando", (ocupado) => this.vistaDemo.setOcupado(ocupado));
-
-    // Clave de operador
-    this.btnClave.addEventListener("click", () => this.#pedirClave());
-    $("#btn-aviso-clave").addEventListener("click", () => this.#pedirClave());
 
     window.addEventListener("blur", () => {
       if (this.#joystickMoviendo) this.#alDireccion(null);
@@ -197,7 +192,7 @@ export class VistaControl {
     clearInterval(this.#repeticion);
     this.#repeticion = null;
     if (!this.auth.tieneClave) {
-      this.actividad.agregar("Para DETENER se necesita la clave de operador.", "error");
+      this.actividad.agregar("Para DETENER inicia sesión.", "error");
       return;
     }
     this.comandos.detener(fuente);
@@ -286,32 +281,20 @@ export class VistaControl {
     }
   }
 
-  // ------------------------------------------------------------------ clave
-  async #pedirClave(mensaje = "") {
-    const clave = await this.dialogo.pedir(mensaje);
-    if (clave && this.auth.guardar(clave)) {
-      this.actividad.agregar("Clave de operador guardada solo en esta pestaña.", "ok");
-    }
-    this.#actualizarClaveUI();
-    this.#actualizarHabilitacion();
-  }
-
+  // ------------------------------------------------------------------ errores
   #manejarErrorApi(error, contexto) {
-    if (error?.status === 401 || error?.status === 403) {
-      this.auth.borrar();
-      this.#actualizarClaveUI();
-      this.#actualizarHabilitacion();
-      this.actividad.agregar(`${contexto}: ${error.message}`, "error");
-      this.#pedirClave(error.message);
-      return;
-    }
     this.actividad.agregar(`${contexto}: ${error?.message ?? "error desconocido"}`, "error");
+    if (error?.status === 401) this.alSesionTerminada();   // sesión vencida o revocada
   }
 
-  #actualizarClaveUI() {
-    const tiene = this.auth.tieneClave;
-    this.avisoClave.hidden = tiene;
-    this.btnClave.querySelector(".btn-clave-texto").textContent = tiene ? "Cambiar" : "Clave";
+  /** La vista de DEMO avisa cuando cambia la lista (crear, renombrar, eliminar). */
+  async recargarDemos() {
+    if (!this.#datosCargados) return;
+    try {
+      this.vistaDemo.renderizarLista(await this.demo.cargar());
+    } catch (error) {
+      this.#manejarErrorApi(error, "No se pudo actualizar la lista de DEMO");
+    }
   }
 
   // ------------------------------------------------------------------ estado de la vista

@@ -11,7 +11,7 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://carro-iot-ketzenia.duckdns.org wss://carro-iot-ketzenia.duckdns.org http://localhost:8000 ws://localhost:8000; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Control IoT · Excavadora</title>
+  <title>Control IoT</title>
 
   <!-- Favicon propio (rutas relativas: funcionan en la subruta /carro_IoT/ de GitHub Pages) -->
   <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
@@ -31,18 +31,21 @@
     <img src="./assets/img/favicon.svg" alt="" width="36" height="36" class="app-logo">
     <div class="app-titulo">
       <h1>Control IoT</h1>
-      <p id="nombre-vehiculo" class="app-vehiculo">Cargando vehículo…</p>
+      <p class="app-vehiculo"><span id="nombre-vehiculo">Cargando vehículo…</span> <span id="usuario-actual" class="app-usuario"></span></p>
     </div>
     <button id="btn-actividad" type="button" class="btn btn-outline-light btn-icono" aria-controls="zona-actividad"
             aria-expanded="false" title="Actividad y eventos WSS">
       <i class="bi bi-list-ul" aria-hidden="true"></i><span class="visually-hidden">Actividad</span>
       <span class="punto-nuevo" hidden></span>
     </button>
-    <a id="btn-admin" href="./admin.html" class="btn btn-outline-light btn-icono" title="Administración">
+    <a id="btn-admin" href="./admin.html" class="btn btn-outline-light btn-icono" title="Administración" hidden>
       <i class="bi bi-gear" aria-hidden="true"></i><span class="visually-hidden">Administración</span>
     </a>
-    <button id="btn-clave" type="button" class="btn btn-outline-light btn-icono" title="Clave de operador">
-      <i class="bi bi-key" aria-hidden="true"></i> <span class="btn-clave-texto">Clave</span>
+    <button id="btn-vehiculos" type="button" class="btn btn-outline-light btn-icono" title="Cambiar de vehículo (Mis vehículos)">
+      <i class="bi bi-truck" aria-hidden="true"></i><span class="visually-hidden">Mis vehículos</span>
+    </button>
+    <button id="btn-salir" type="button" class="btn btn-outline-warning btn-icono" title="Cerrar sesión">
+      <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="visually-hidden">Salir</span>
     </button>
     <nav class="nav-vistas" aria-label="Vistas de la aplicación">
       <a href="#control" data-vista="control" class="activo" aria-current="page">
@@ -51,10 +54,16 @@
       <a href="#monitoreo" data-vista="monitoreo">
         <i class="bi bi-display" aria-hidden="true"></i> Monitoreo
       </a>
+      <a href="#demos" data-vista="demos">
+        <i class="bi bi-collection-play" aria-hidden="true"></i> DEMO
+      </a>
     </nav>
   </header>
 
   <main id="principal" class="app-main" tabindex="-1">
+    <!-- Acceso: inicio de sesión y «Mis vehículos» (se muestra antes de abrir el control) -->
+    <section id="acceso" class="zona-acceso" aria-label="Acceso" hidden></section>
+
     <!-- Conectividad: tres verificaciones independientes, compartidas por ambas vistas -->
     <section id="conectividad" class="zona-conectividad" aria-label="Conectividad">
       <ul class="indicadores">
@@ -64,9 +73,9 @@
           <strong class="indicador-estado" aria-live="polite">Desconectado</strong>
           <span class="indicador-detalle"></span>
         </li>
-        <li class="indicador" data-indicador="api" data-estado="pendiente" title="Servidor AWS con las 21 APIs (GET /salud)">
+        <li class="indicador" data-indicador="api" data-estado="pendiente" title="Servidor AWS con la API (GET /salud)">
           <span class="indicador-icono"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
-          <span class="indicador-nombre"><span class="corto">AWS</span><span class="largo">Servidor AWS · 21 APIs</span></span>
+          <span class="indicador-nombre"><span class="corto">AWS</span><span class="largo">Servidor AWS · API</span></span>
           <strong class="indicador-estado" aria-live="polite">Comprobando…</strong>
           <span class="indicador-detalle"></span>
         </li>
@@ -82,11 +91,6 @@
 
     <!-- ===================== VISTA CONTROL ===================== -->
     <div id="vista-control" class="vista vista-control" aria-label="Control">
-    <div id="aviso-clave" class="aviso-clave" role="status">
-      <i class="bi bi-shield-lock" aria-hidden="true"></i>
-      <span>Escribe tu clave de operador para habilitar los controles.</span>
-      <button id="btn-aviso-clave" type="button" class="btn btn-warning btn-sm">Escribir clave</button>
-    </div>
 
     <!-- Movimiento: joystick + DETENER -->
     <section class="zona-joystick" aria-labelledby="t-movimiento">
@@ -195,6 +199,18 @@
       </section>
     </div>
 
+    <!-- ===================== VISTA DEMO (editor) ===================== -->
+    <div id="vista-demos" class="vista vista-demos" aria-labelledby="t-demos" hidden>
+      <div class="demos-barra">
+        <h2 id="t-demos" class="tarjeta-titulo"><i class="bi bi-collection-play" aria-hidden="true"></i> DEMO de esta unidad</h2>
+        <button id="btn-demo-nueva" type="button" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva DEMO</button>
+      </div>
+      <div class="demos-cuerpo" tabindex="0" aria-label="DEMO (desplazable)">
+        <ul id="demos-lista" class="demos-lista" aria-label="DEMO disponibles"></ul>
+        <section id="demo-editor" class="demo-editor" aria-live="polite"></section>
+      </div>
+    </div>
+
     <!-- Actividad: panel deslizable en celular, columna en escritorio ancho -->
     <section id="zona-actividad" class="zona-actividad" aria-labelledby="t-actividad">
       <div class="actividad-cabecera">
@@ -218,20 +234,7 @@
     <p>Desarrollado por <strong>Ketzenia Irene Godinez Olivo</strong> · 2026</p>
   </footer>
 
-  <dialog id="dlg-clave" class="dlg-clave" aria-labelledby="dlg-titulo">
-    <form>
-      <h2 id="dlg-titulo"><i class="bi bi-key" aria-hidden="true"></i> Clave de operador</h2>
-      <p class="small text-secondary">Se envía en el encabezado <code>X-API-Key</code> y se guarda solo en esta pestaña.
-        No se publica en el sitio ni en el repositorio.</p>
-      <label for="clave-entrada" class="form-label">Clave</label>
-      <input id="clave-entrada" class="form-control" type="password" autocomplete="off" spellcheck="false" required>
-      <p id="clave-error" class="clave-error" role="alert"></p>
-      <div class="dlg-acciones">
-        <button id="clave-cancelar" type="button" class="btn btn-outline-secondary">Cancelar</button>
-        <button type="submit" class="btn btn-primary">Guardar</button>
-      </div>
-    </form>
-  </dialog>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
 </body>

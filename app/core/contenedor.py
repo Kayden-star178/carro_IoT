@@ -53,7 +53,8 @@ class Contenedor:
         self.estados = EstadoService(self.db, validador, repo_estados, repo_historial, repo_comandos)
         self.historial = HistorialService(self.db, validador, repo_historial,
                                           configuracion.historial_limite)
-        self.demos = DemoService(self.db, validador, repo_demos, repo_movimientos, repo_comandos)
+        self.demos = DemoService(self.db, validador, repo_demos, repo_movimientos, repo_comandos,
+                                 UnidadRepository(), ModeloRepository())
 
         self.ws = WebSocketManager()
         self.ejecutor_demos = DemoExecutor(self.demos, self.estados, self.ws)
