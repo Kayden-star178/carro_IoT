@@ -1,0 +1,133 @@
+"""Punto de entrada: API IoT del vehículo (FastAPI + Amazon RDS + WebSocket).
+
+Ejecutar:  uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+Swagger:   http://localhost:8000/docs
+"""
+
+import logging
+from contextlib import asynccontextmanager
+
+import pymysql
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+
+from app.core.config import Configuracion
+from app.core.contenedor import Contenedor
+from app.core.exceptions import ErrorAplicacion
+from app.routers import comandos, demos, estado, historial, vehiculos, websocket
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("vehiculo_iot")
+
+DESCRIPCION = """
+API local para el **vehículo IoT**. Usa exclusivamente los **21 Stored Procedures**
+del esquema `vehiculo_iot` alojado en **Amazon RDS**.
+
+* **GET** consulta, **POST** escribe, actualiza o ejecuta acciones.
+* Las operaciones de escritura y control requieren `X-API-Key` (operador o admin);
+  las de eliminación requieren la clave de **admin**. Usa el botón **Authorize**.
+* **Movimiento individual** → estado + historial (una transacción) → WebSocket.
+* **DEMO** → N movimientos por WebSocket, actualiza estado, **sin historial**.
+* WebSocket: `ws://localhost:8000/ws/vehiculos/{id_vehiculo}` (ver README).
+"""
+
+ETIQUETAS = [
+    {"name": "Vehículos", "description": "sp_crear_vehiculo · sp_obtener_vehiculos · sp_obtener_vehiculo · sp_actualizar_vehiculo · sp_eliminar_vehiculo"},
+    {"name": "Comandos", "description": "Catálogo por vehículo: sp_crear_comando · sp_obtener_comandos_vehiculo · sp_actualizar_comando · sp_eliminar_comando"},
+    {"name": "Estado y movimientos", "description": "sp_actualizar_estado · sp_obtener_estado · sp_registrar_historial"},
+    {"name": "Historial", "description": "sp_obtener_historial (máximo 10 movimientos individuales)"},
+    {"name": "DEMO", "description": "sp_crear_demo · sp_obtener_demos · sp_actualizar_demo · sp_eliminar_demo · ejecución por WebSocket"},
+    {"name": "Movimientos DEMO", "description": "sp_agregar_movimiento_demo · sp_obtener_movimientos_demo · sp_actualizar_movimiento_demo · sp_eliminar_movimiento_demo"},
+    {"name": "Sistema", "description": "Salud del servicio y de la conexión a RDS"},
+]
+
+
+@asynccontextmanager
+async def ciclo_de_vida(app: FastAPI):
+    app.state.contenedor = Contenedor(Configuracion.desde_entorno())
+    logger.info("API lista en http://localhost:8000 — Swagger en /docs")
+    yield
+    await app.state.contenedor.ejecutor_demos.cancelar_todas()
+
+
+app = FastAPI(
+    title="API Vehículo IoT",
+    description=DESCRIPCION,
+    version="2.5.0",
+    openapi_tags=ETIQUETAS,
+    lifespan=ciclo_de_vida,
+)
+
+
+# ----------------------- manejo de errores -----------------------
+def _error(status_code: int, codigo: str, mensaje: str) -> JSONResponse:
+    return JSONResponse(status_code=status_code,
+                        content={"error": codigo, "mensaje": mensaje, "status": status_code})
+
+
+@app.exception_handler(ErrorAplicacion)
+async def manejar_error_aplicacion(_: Request, exc: ErrorAplicacion):
+    return _error(exc.status_code, exc.codigo, exc.mensaje)
+
+
+@app.exception_handler(pymysql.err.IntegrityError)
+async def manejar_integridad(_: Request, exc: pymysql.err.IntegrityError):
+    codigo_mysql = exc.args[0] if exc.args else None
+    mensajes = {
+        1062: "Ya existe un registro con esos datos únicos (nombre, código u orden repetido).",
+        1451: "El registro está en uso por otros datos (por ejemplo, un comando usado en una DEMO).",
+        1452: "Se hace referencia a un registro que no existe.",
+    }
+    return _error(status.HTTP_409_CONFLICT, "conflicto_de_datos",
+                  mensajes.get(codigo_mysql, "Los datos violan una restricción de la base de datos."))
+
+
+@app.exception_handler(pymysql.err.DataError)
+async def manejar_datos(_: Request, exc: pymysql.err.DataError):
+    return _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "dato_invalido",
+                  "Un valor no es válido para la base de datos (longitud o rango).")
+
+
+@app.exception_handler(pymysql.err.OperationalError)
+@app.exception_handler(pymysql.err.InterfaceError)
+async def manejar_bd_no_disponible(_: Request, exc: Exception):
+    # No se exponen host, usuario ni detalles del driver.
+    logger.error("Error de conexión con RDS: %s", type(exc).__name__)
+    return _error(status.HTTP_503_SERVICE_UNAVAILABLE, "base_de_datos_no_disponible",
+                  "No fue posible comunicarse con Amazon RDS. Intenta más tarde.")
+
+
+@app.exception_handler(Exception)
+async def manejar_inesperado(_: Request, exc: Exception):
+    logger.exception("Error no controlado")
+    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "error_interno",
+                  "Ocurrió un error interno. Revisa el registro del servidor.")
+
+
+# ----------------------- rutas -----------------------
+@app.get("/", tags=["Sistema"], summary="Información de la API")
+def raiz():
+    return {"api": "Vehículo IoT", "docs": "/docs",
+            "websocket": "ws://localhost:8000/ws/vehiculos/{id_vehiculo}"}
+
+
+@app.get("/salud", tags=["Sistema"], summary="Salud de la API y de RDS",
+         responses={503: {"description": "RDS no disponible"}})
+def salud(request: Request):
+    request.app.state.contenedor.db.comprobar()
+    return {"api": "ok", "rds": "ok"}
+
+
+app.include_router(vehiculos.router)
+app.include_router(comandos.router)
+app.include_router(estado.router)
+app.include_router(historial.router)
+app.include_router(demos.router)
+app.include_router(demos.router_movimientos)
+app.include_router(websocket.router)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=True)

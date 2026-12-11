@@ -1,0 +1,22 @@
+# Entorno virtual
+.venv/
+venv/
+
+# Secretos y configuración local (NUNCA subir)
+.env
+*.pem
+*.key
+
+# Cachés de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Datos locales de la práctica anterior
+app/data/
