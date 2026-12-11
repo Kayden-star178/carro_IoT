@@ -34,7 +34,7 @@ class Configuracion:
     url_publica: str = "http://localhost:8000"
     cors_origenes: tuple[str, ...] = ()
     # Práctica 4.3
-    modo_legado: bool = True          # acepta X-API-Key y lectura anónima (transición)
+    modo_legado: bool = False         # 1 = transición: acepta X-API-Key y lectura anónima (práctica 2.5)
     sesion_horas: int = 8             # duración de la sesión de Administrador/Usuario
     invitado_segundos: int = 300      # 5 minutos por sesión de invitado
 
@@ -62,7 +62,8 @@ class Configuracion:
 
     @classmethod
     def desde_entorno(cls) -> "Configuracion":
-        modo_legado = cls._bool("MODO_LEGADO", True)
+        # Seguro por omisión (etapa 9): sin MODO_LEGADO en el .env, el modo de transición está APAGADO.
+        modo_legado = cls._bool("MODO_LEGADO", False)
         obligatorias = cls.VARIABLES_OBLIGATORIAS + (cls.VARIABLES_LEGADO if modo_legado else ())
         faltantes = [v for v in obligatorias if not os.getenv(v)]
         if faltantes:

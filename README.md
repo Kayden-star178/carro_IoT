@@ -1,3 +1,24 @@
+# Plataforma Vehículo IoT — Prácticas 2.5 a 4.3
+
+> **Estado final (Práctica 4.3):** plataforma con cuentas y roles (Administrador, Usuario,
+> Invitado), autorización por unidad en REST y WebSocket, administración web, DEMO privadas,
+> sesiones de invitado de 5 minutos y ESP8266 con clave propia. Resumen de entrega y evidencias:
+> **[ENTREGA_4.3.md](ENTREGA_4.3.md)**.
+>
+> | Tema | Documento |
+> |---|---|
+> | Diagnóstico, riesgos y plan por etapas | [ADMINISTRACION_PLAN.md](ADMINISTRACION_PLAN.md) |
+> | Migraciones de RDS (respaldo, orden, reversión) | [sql/migraciones/APLICAR_EN_RDS.md](sql/migraciones/APLICAR_EN_RDS.md) |
+> | Sesiones, roles y permisos por unidad | [SEGURIDAD.md](SEGURIDAD.md) |
+> | Pantalla de Administración | [ADMINISTRACION_WEB.md](ADMINISTRACION_WEB.md) |
+> | Mis vehículos y editor de DEMO | [MIS_VEHICULOS.md](MIS_VEHICULOS.md) |
+> | Invitados (5 min) | [INVITADOS.md](INVITADOS.md) |
+> | Firmware con clave propia | [FIRMWARE_CLAVE.md](FIRMWARE_CLAVE.md) |
+>
+> Las secciones siguientes documentan las prácticas 2.5 a 3.1. Donde mencionan la clave compartida
+> `X-API-Key`, esa forma de acceso quedó **reemplazada** por el inicio de sesión: solo funciona si se
+> activa temporalmente `MODO_LEGADO=1`.
+
 # API Vehículo IoT — Práctica 2.5 (local) y Examen 2.6 (AWS EC2 + HTTPS/WSS)
 
 API local en **Python + FastAPI**, organizada con **programación orientada a objetos**, que
@@ -26,11 +47,11 @@ Vista Control (`#control`): [CONTROL_WEB.md](CONTROL_WEB.md) · Vista Monitoreo 
 | **DEMO** | `POST /vehiculos/{id}/demos/{id_demo}/iniciar` → `sp_obtener_movimientos_demo` → N eventos WebSocket ordenados y temporizados → `sp_actualizar_estado` en cada movimiento | ❌ **Nunca** |
 
 - `GET /vehiculos/{id}/historial` devuelve **como máximo 10** movimientos individuales, del más reciente al más antiguo. El historial completo se conserva en RDS.
-- El campo `conectado` **no** se supone verdadero por recibir una petición HTTP: se conserva el valor registrado y solo cambia con `POST /vehiculos/{id}/estado/conexion`.
+- El campo `conectado` **no** se supone verdadero por recibir una petición HTTP. Desde la práctica 4.3 lo define el propio ESP8266: es verdadero mientras mantiene su WebSocket autenticado con la clave de su unidad.
 - Solo puede haber **una DEMO por vehículo** a la vez (409). Mientras corre, los movimientos individuales se rechazan (409).
 - La DEMO puede **cancelarse** en cualquier momento; la espera en curso se interrumpe de inmediato.
 - Al terminar, cancelarse o fallar, la DEMO emite `detener` y, si existe un comando llamado `DETENER` en el catálogo, lo deja como último estado (finalización segura).
-- Enviar un mensaje no equivale a ejecución física confirmada: la confirmación del ESP8266/ESP32 se integrará en una práctica posterior.
+- Enviar un mensaje no equivale a ejecución física confirmada: el servidor sabe si el ESP8266 está **conectado**, pero el firmware no confirma cada orden ejecutada.
 
 ---
 
