@@ -21,36 +21,51 @@ El ESP8266 de cada unidad se identifica ante el servidor con **la clave de su un
 
 ## Cargar la clave (una vez por unidad)
 
-1. Carga el sketch nuevo `firmware/excavadora_wss/excavadora_wss.ino` con Arduino IDE. Usa la misma
+1. Carga el sketch `firmware/excavadora_wss/excavadora_wss.ino` con Arduino IDE. Usa la misma
    placa y las mismas bibliotecas que en la práctica 3.1; **LittleFS** ya viene con el paquete
    ESP8266.
 2. En la web: *Administración → Unidades → EXC-0002 → Generar clave ESP → Copiar*.
-3. En el **Monitor Serie** (115200) escribe **`K`** y pulsa Enter. El ESP8266 abre el portal
-   **Excavadora-IoT**.
-4. Desde el celular conéctate a la red **Excavadora-IoT**. Se abre la página del portal; si no se
-   abre, entra a `192.168.4.1`.
-5. Elige **Configure WiFi** y llena:
-   - tu red Wi-Fi y su contraseña (igual que antes);
-   - **ID de la unidad:** `2`;
-   - **Clave del dispositivo:** pega la clave `dev_…` completa.
 
-   Luego toca **Save**.
-6. El ESP8266 guarda los datos, se reinicia y se conecta. En el Monitor Serie debe aparecer:
+### Opción A (recomendada): por el Monitor Serie, con el cable USB
+
+3. Abre el **Monitor Serie** a **115200**.
+4. En la caja de texto de arriba escribe `CLAVE `, con un espacio al final, pega la clave y pulsa
+   **Enter**:
+   ```
+   CLAVE dev_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+   ```
+5. El ESP8266 responde, se reinicia solo y se conecta:
    ```
    [CONFIG]   guardado: unidad 2, clave dev_Ab...xYz9
+   [CONFIG]   reiniciando para conectar con la clave nueva...
+   ...
    [WSS]      CONECTADO a wss://carro-iot-ketzenia.duckdns.org/ws/vehiculos/2
    ```
-   En la app, junto al nombre de la unidad: **● Vehículo en línea**.
+   Para cambiar la unidad: `ID 2` y Enter. Funciona con cualquier ajuste de fin de línea del
+   Monitor Serie.
 
-> Si dejas vacío el campo de la clave en el portal, se conserva la que ya estaba guardada. El
-> botón GPIO5 (5 s) o el comando `R` borran la red Wi-Fi; la clave se conserva.
+La clave viaja solo por el cable USB; no se muestra completa en el Monitor Serie.
+
+### Opción B: por el portal de WiFiManager, desde el celular
+
+3. En el Monitor Serie escribe `K` y Enter: se abre el portal **Excavadora-IoT**.
+4. Conéctate a esa red desde el celular (si no se abre sola la página, entra a `192.168.4.1`).
+5. Entra a **Configure WiFi** y llena:
+   - tu red Wi-Fi y su contraseña;
+   - **ID de la unidad:** `2`;
+   - **Clave del dispositivo:** la clave completa.
+
+   Luego toca **Save**.
+
+> En la opción B, si dejas vacía la clave se conserva la que ya estaba guardada. El botón GPIO5
+> (5 s) o el comando `R` borran la red Wi-Fi; la clave se conserva.
 
 ## Mensajes del Monitor Serie
 
 | Mensaje | Qué significa | Qué hacer |
 |---|---|---|
-| `[CLAVE] sin clave de dispositivo…` | No se ha cargado ninguna clave | Comando `K` y pegar la clave |
-| `[CLAVE] el servidor rechazo la clave…` | Clave equivocada, de otra unidad o regenerada | Generar o copiar la vigente y cargarla con `K` |
+| `[CLAVE] sin clave de dispositivo…` | No se ha cargado ninguna clave | `CLAVE dev_…` en el Monitor Serie |
+| `[CLAVE] el servidor rechazo la clave…` | Clave equivocada, de otra unidad o regenerada | Copiar la vigente y escribir `CLAVE dev_…` |
 | `[CONFIG] clave ignorada: debe empezar con dev_` | Se pegó incompleta | Copiarla completa con el botón *Copiar* |
 
 Tras un rechazo, el firmware reintenta cada **30 s** en lugar de cada 3 s, para no saturar al
@@ -75,6 +90,7 @@ servidor. Ante cualquier desconexión o rechazo, las salidas del 74HC595 quedan 
 |---|---|
 | `pruebas_dispositivo.py`: conexión con clave, varias conexiones, clave equivocada, clave regenerada, reinicio de la API | **13/13** |
 | Firmware compilado con `g++ -Wall -Wextra` contra versiones simuladas de las bibliotecas (sintaxis y tipos) | Sin errores ni advertencias |
+| Comandos del Monitor Serie simulados: `CLAVE` con y sin fin de línea, minúsculas, clave mal formada, `ID` | 4/4 |
 
 La compilación real para el ESP8266 y la conexión física se comprueban al cargarlo en la placa
 (Arduino IDE). En este entorno no fue posible instalar el compilador de Arduino.
