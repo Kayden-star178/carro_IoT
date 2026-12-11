@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="./assets/css/app.css">
 </head>
 <body>
-  <a class="visually-hidden-focusable salto" href="#joystick">Saltar al joystick</a>
+  <a class="visually-hidden-focusable salto" href="#principal">Saltar al contenido</a>
 
   <header class="app-header">
     <img src="./assets/img/favicon.svg" alt="" width="36" height="36" class="app-logo">
@@ -41,16 +41,18 @@
     <button id="btn-clave" type="button" class="btn btn-outline-light btn-icono" title="Clave de operador">
       <i class="bi bi-key" aria-hidden="true"></i> <span class="btn-clave-texto">Clave</span>
     </button>
+    <nav class="nav-vistas" aria-label="Vistas de la aplicación">
+      <a href="#control" data-vista="control" class="activo" aria-current="page">
+        <i class="bi bi-joystick" aria-hidden="true"></i> Control
+      </a>
+      <a href="#monitoreo" data-vista="monitoreo">
+        <i class="bi bi-display" aria-hidden="true"></i> Monitoreo
+      </a>
+    </nav>
   </header>
 
-  <main class="app-main">
-    <div id="aviso-clave" class="aviso-clave" role="status">
-      <i class="bi bi-shield-lock" aria-hidden="true"></i>
-      <span>Escribe tu clave de operador para habilitar los controles.</span>
-      <button id="btn-aviso-clave" type="button" class="btn btn-warning btn-sm">Escribir clave</button>
-    </div>
-
-    <!-- Conectividad: tres verificaciones independientes -->
+  <main id="principal" class="app-main" tabindex="-1">
+    <!-- Conectividad: tres verificaciones independientes, compartidas por ambas vistas -->
     <section id="conectividad" class="zona-conectividad" aria-label="Conectividad">
       <ul class="indicadores">
         <li class="indicador" data-indicador="ws" data-estado="neutro" title="WebSocket WSS del navegador">
@@ -74,6 +76,14 @@
       </ul>
       <p class="nota-fisico">Estos indicadores no confirman que el vehículo físico esté conectado.</p>
     </section>
+
+    <!-- ===================== VISTA CONTROL ===================== -->
+    <div id="vista-control" class="vista vista-control" aria-label="Control">
+    <div id="aviso-clave" class="aviso-clave" role="status">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      <span>Escribe tu clave de operador para habilitar los controles.</span>
+      <button id="btn-aviso-clave" type="button" class="btn btn-warning btn-sm">Escribir clave</button>
+    </div>
 
     <!-- Movimiento: joystick + DETENER -->
     <section class="zona-joystick" aria-labelledby="t-movimiento">
@@ -125,6 +135,62 @@
       </div>
       <p id="demo-estado" class="demo-estado" aria-live="polite">Sin DEMO en ejecución.</p>
     </section>
+    </div>
+
+    <!-- ===================== VISTA MONITOREO ===================== -->
+    <div id="vista-monitoreo" class="vista vista-monitoreo" aria-labelledby="t-monitoreo" hidden>
+      <h2 id="t-monitoreo" class="visually-hidden">Monitoreo</h2>
+      <p id="monitor-aviso" class="monitor-aviso" role="status" hidden></p>
+      <p id="monitor-demo" class="monitor-demo" role="status" hidden></p>
+
+      <section class="tarjeta-ultimo" aria-labelledby="t-ultimo" data-estado="cargando">
+        <div class="ultimo-cabecera">
+          <h3 id="t-ultimo" class="tarjeta-titulo">Último movimiento</h3>
+          <span id="ultimo-fuente" class="ultimo-fuente">Cargando…</span>
+        </div>
+        <div class="ultimo-cuerpo" aria-live="polite">
+          <span id="ultimo-icono" class="ultimo-icono"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+          <div class="ultimo-texto">
+            <p id="ultimo-comando" class="ultimo-comando">Cargando…</p>
+            <p class="ultimo-meta"><span id="ultimo-codigo"></span> <span id="ultimo-antiguedad"></span></p>
+            <p id="ultimo-demo" class="ultimo-demo" hidden></p>
+          </div>
+          <dl class="ultimo-fecha">
+            <div><dt>Fecha</dt><dd id="ultimo-fecha">—</dd></div>
+            <div><dt>Hora</dt><dd id="ultimo-hora">—</dd></div>
+          </dl>
+        </div>
+        <ol class="pasos" aria-label="Confirmaciones del último movimiento">
+          <li data-paso="http" data-estado="no"><span class="paso-nombre">Solicitado / aceptado HTTP</span><span class="paso-valor">—</span></li>
+          <li data-paso="wss" data-estado="no"><span class="paso-nombre">Publicado por WSS</span><span class="paso-valor">—</span></li>
+          <li data-paso="rds" data-estado="no"><span class="paso-nombre">Persistido en RDS</span><span class="paso-valor">—</span></li>
+          <li data-paso="fisico" data-estado="pendiente"><span class="paso-nombre">Ejecutado físicamente</span><span class="paso-valor">No verificado</span></li>
+        </ol>
+      </section>
+
+      <section class="tarjeta-historial" aria-labelledby="t-historial">
+        <div class="historial-cabecera">
+          <h3 id="t-historial" class="tarjeta-titulo">Últimos 10 movimientos individuales</h3>
+          <span id="historial-estado" class="chip-estado" data-estado="pendiente">Cargando…</span>
+          <button id="btn-historial-actualizar" type="button" class="btn btn-sm btn-outline-light btn-icono" title="Sincronizar con la API">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span class="visually-hidden">Sincronizar historial</span>
+          </button>
+        </div>
+        <div class="tabla-caja" tabindex="0" aria-busy="false" aria-label="Tabla de historial (desplazable)">
+          <table class="tabla-historial">
+            <caption class="visually-hidden">Últimos diez movimientos individuales guardados en RDS, del más reciente al más antiguo</caption>
+            <thead>
+              <tr><th scope="col" class="col-num">#</th><th scope="col">Movimiento</th><th scope="col">Fecha</th><th scope="col">Hora</th></tr>
+            </thead>
+            <tbody id="historial-cuerpo">
+              <tr class="fila-mensaje"><td colspan="4">Cargando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="historial-pie"><span>Hora del centro de México (America/Mexico_City). Fuente: GET /historial · RDS.</span>
+          <span id="historial-sincronizado"></span></p>
+      </section>
+    </div>
 
     <!-- Actividad: panel deslizable en celular, columna en escritorio ancho -->
     <section id="zona-actividad" class="zona-actividad" aria-labelledby="t-actividad">

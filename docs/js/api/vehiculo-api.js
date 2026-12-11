@@ -32,6 +32,24 @@ export class VehiculoApi {
     return validar.vehiculo(datos);
   }
 
+  /** GET /vehiculos/{id}/estado -> último estado guardado en estado_vehiculo (RDS) */
+  async estado() {
+    const { datos } = await this.#http.get(ENDPOINTS.estado(this.#idv));
+    return validar.estadoVehiculo(datos);
+  }
+
+  /**
+   * GET /vehiculos/{id}/historial -> máximo 10 movimientos INDIVIDUALES, ordenados por el servidor
+   * (fecha_hora DESC, id_historial DESC). La ruta no acepta parámetros de límite ni de orden.
+   */
+  async historial() {
+    const { datos } = await this.#http.get(ENDPOINTS.historial(this.#idv));
+    return {
+      limite: validar.entero(datos?.limite, 10),
+      movimientos: validar.lista(datos?.movimientos, validar.registroHistorial),
+    };
+  }
+
   /** GET /vehiculos/{id}/comandos */
   async comandos() {
     const { datos } = await this.#http.get(ENDPOINTS.comandos(this.#idv));

@@ -1,5 +1,9 @@
 # Aplicación web de Control IoT (GitHub Pages)
 
+> Desde la práctica 4.2 la aplicación tiene también la vista **Monitoreo** ([MONITOREO_WEB.md](MONITOREO_WEB.md)).
+> La lógica de Control descrita aquí vive ahora en `docs/js/vistas/vista-control.js`; `docs/js/app.js`
+> crea los servicios compartidos (API, WSS, salud, actividad) y las dos vistas.
+
 Aplicación **solo de control** del vehículo IoT (excavadora). Consume la API FastAPI existente en
 AWS; no crea backend, tablas ni procedimientos, y no incluye Monitoreo ni Administración.
 

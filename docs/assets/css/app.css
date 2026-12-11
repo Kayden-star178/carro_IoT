@@ -302,6 +302,115 @@ button, .joystick, .indicador {
 .mensaje-evento i { color: var(--pendiente); }
 .mensaje-info i { color: var(--acento); }
 
+/* ---------- navegación entre vistas ---------- */
+.app-header { flex-wrap: wrap; }
+.nav-vistas { order: 10; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.nav-vistas a {
+  display: flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 36px;
+  border: 1px solid var(--tarjeta-borde);
+  border-radius: .6rem;
+  color: var(--texto);
+  text-decoration: none;
+  font-size: .85rem;
+  background: rgba(0, 0, 0, .2);
+}
+.nav-vistas a:hover { background: #173c4b; }
+.nav-vistas a.activo { background: var(--acento); border-color: var(--acento); color: #04201d; font-weight: 700; }
+
+/* ---------- vistas ---------- */
+.vista { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+.vista[hidden] { display: none !important; }
+
+/* ---------- MONITOREO ---------- */
+.monitor-aviso, .monitor-demo {
+  flex: none; margin: 0; padding: .35rem .65rem; border-radius: .6rem; font-size: .76rem;
+}
+.monitor-aviso { background: rgba(255, 107, 107, .12); border: 1px solid rgba(255, 107, 107, .5); color: #ffc2c2; }
+.monitor-demo { background: rgba(255, 200, 87, .12); border: 1px solid rgba(255, 200, 87, .5); color: #ffe3a3; }
+.monitor-demo[data-estado="fin"] { background: rgba(46, 196, 182, .1); border-color: rgba(46, 196, 182, .45); color: var(--texto); }
+.monitor-aviso[hidden], .monitor-demo[hidden] { display: none; }
+
+.tarjeta-ultimo, .tarjeta-historial {
+  background: var(--tarjeta);
+  border: 1px solid var(--tarjeta-borde);
+  border-radius: var(--radio);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  min-width: 0;
+}
+.tarjeta-ultimo { flex: none; padding: .6rem .7rem; border-left: 4px solid var(--neutro); }
+.tarjeta-ultimo[data-estado="ok"] { border-left-color: var(--ok); }
+.tarjeta-ultimo[data-estado="demo"] { border-left-color: var(--pendiente); }
+.tarjeta-ultimo[data-estado="error"] { border-left-color: var(--mal); }
+.tarjeta-ultimo.destello { animation: destello .9s ease-out; }
+@keyframes destello { from { box-shadow: 0 0 0 3px rgba(46, 196, 182, .7); } to { box-shadow: 0 8px 24px rgba(0, 0, 0, .25); } }
+.ultimo-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.ultimo-fuente { font-size: .68rem; color: var(--texto-suave); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ultimo-cuerpo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .65rem; margin-top: .35rem; }
+.ultimo-icono {
+  display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  background: rgba(46, 196, 182, .15); color: var(--acento); font-size: 1.5rem;
+}
+.tarjeta-ultimo[data-estado="demo"] .ultimo-icono { background: rgba(255, 200, 87, .15); color: var(--pendiente); }
+.ultimo-comando { margin: 0; font-size: 1.3rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.ultimo-meta, .ultimo-demo { margin: .1rem 0 0; font-size: .72rem; color: var(--texto-suave); }
+.ultimo-demo { color: var(--pendiente); }
+.ultimo-demo[hidden] { display: none; }
+.ultimo-fecha { margin: 0; text-align: right; }
+.ultimo-fecha dt { font-size: .62rem; color: var(--texto-suave); font-weight: 400; }
+.ultimo-fecha dd { margin: 0 0 .1rem; font-size: .85rem; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+.pasos { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+.pasos li {
+  display: flex; flex-direction: column; gap: .05rem;
+  padding: .25rem .45rem .25rem 1.4rem; border-radius: .5rem; background: rgba(0, 0, 0, .18);
+  position: relative; font-size: .66rem; min-width: 0;
+}
+.pasos li::before {
+  content: "—"; position: absolute; left: .45rem; top: .3rem; font-weight: 700; color: var(--neutro);
+}
+.pasos li[data-estado="ok"]::before { content: "✓"; color: var(--ok); }
+.pasos li[data-estado="pendiente"]::before { content: "…"; color: var(--pendiente); }
+.paso-nombre { color: var(--texto-suave); }
+.paso-valor { color: var(--texto); overflow-wrap: anywhere; }
+
+.tarjeta-historial { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: .55rem .6rem; }
+.historial-cabecera { flex: none; display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.historial-cabecera .tarjeta-titulo { flex: 1; min-width: 0; font-size: .74rem; }
+.chip-estado { font-size: .68rem; padding: .1rem .5rem; border-radius: 999px; background: rgba(0, 0, 0, .25); color: var(--neutro); white-space: nowrap; }
+.chip-estado[data-estado="ok"] { color: var(--ok); }
+.chip-estado[data-estado="pendiente"] { color: var(--pendiente); }
+.chip-estado[data-estado="mal"] { color: var(--mal); }
+.historial-cabecera .btn-icono { min-height: 36px; min-width: 36px; }
+
+/* Solo la tabla se desplaza, nunca la página */
+.tabla-caja {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; touch-action: pan-y;
+  border-radius: .6rem;
+  background: rgba(0, 0, 0, .15);
+}
+.tabla-historial { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .78rem; }
+.tabla-historial thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: #0f2833; color: var(--texto-suave); font-weight: 600; font-size: .68rem;
+  text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: .35rem .4rem;
+}
+.tabla-historial td { padding: .3rem .4rem; border-top: 1px solid rgba(31, 75, 92, .6); vertical-align: middle; }
+.tabla-historial .col-num { width: 2rem; text-align: center; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.tabla-historial th:nth-child(3), .tabla-historial .col-fecha { width: 5.6rem; }
+.tabla-historial th:nth-child(4), .tabla-historial .col-hora { width: 4.6rem; }
+.col-fecha, .col-hora { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; }
+.col-mov { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr); column-gap: .35rem; align-items: center; }
+.col-mov i { grid-row: span 2; color: var(--acento); }
+.mov-nombre { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mov-detalle { font-size: .62rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabla-historial tr.nueva { animation: fila-nueva 1.6s ease-out; }
+@keyframes fila-nueva { from { background: rgba(255, 200, 87, .28); } to { background: transparent; } }
+.fila-mensaje td { text-align: center; color: var(--texto-suave); padding: 1rem .5rem; }
+.historial-pie { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .6rem; margin: .35rem 0 0; font-size: .62rem; color: var(--texto-suave); }
+
 /* ---------- pie con créditos ---------- */
 .app-footer {
   padding: .3rem max(.75rem, env(safe-area-inset-right)) max(.3rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
@@ -328,9 +437,25 @@ button, .joystick, .indicador {
 .dlg-acciones { display: flex; justify-content: flex-end; gap: .5rem; }
 .dlg-acciones .btn { min-height: 44px; }
 
+/* Monitoreo en celular vertical: confirmaciones en una sola fila y pie de tabla en una línea. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .tarjeta-ultimo { padding: .45rem .6rem; }
+  .ultimo-icono { width: 2.4rem; height: 2.4rem; font-size: 1.2rem; }
+  .ultimo-comando { font-size: 1.15rem; }
+  .ultimo-fecha dd { font-size: .78rem; }
+  .pasos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin-top: .4rem; }
+  .pasos li { padding: .2rem .3rem .2rem 1.1rem; font-size: .58rem; }
+  .pasos li::before { left: .3rem; top: .2rem; }
+  .paso-valor { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .historial-pie span:first-child { display: none; }
+  .historial-cabecera .tarjeta-titulo { font-size: .7rem; }
+}
+
 /* Celulares muy bajos (p. ej. 360×640 con barras del navegador): se compacta más. */
 @media (max-height: 720px) and (orientation: portrait) {
   .nota-fisico { display: none; }
+  .paso-nombre { display: none; }
+  .monitor-demo, .monitor-aviso { padding: .25rem .5rem; font-size: .7rem; }
   .btn-comando { min-height: 48px; }
   .btn-comando i { font-size: 1.1rem; }
   .demo-estado { display: none; }
@@ -341,25 +466,40 @@ button, .joystick, .indicador {
 }
 
 /* ---------- tableta y escritorio ---------- */
+@media (min-width: 600px) {
+  .app-titulo { order: 1; }
+  .nav-vistas { order: 2; flex: 0 0 auto; display: flex; }
+  .nav-vistas a { padding: 0 .9rem; }
+  #btn-actividad, #btn-clave { order: 3; }
+}
+
 @media (min-width: 768px) {
-  .app-main {
+  .app-main { gap: .75rem; padding-top: .75rem; padding-bottom: .75rem; }
+  .vista { gap: .75rem; }
+  .vista-control {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "aviso aviso"
-      "conectividad conectividad"
       "joystick botones"
       "joystick demo";
-    gap: .75rem;
-    padding-top: .75rem;
-    padding-bottom: .75rem;
   }
   .aviso-clave { grid-area: aviso; }
-  .zona-conectividad { grid-area: conectividad; }
   .zona-joystick { grid-area: joystick; padding: .75rem; }
   .zona-botones { grid-area: botones; align-self: start; padding: .6rem; }
   .zona-demo { grid-area: demo; padding: .6rem .75rem; }
+  .vista-monitoreo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "aviso aviso" "demo demo" "ultimo historial";
+  }
+  .monitor-aviso { grid-area: aviso; }
+  .monitor-demo { grid-area: demo; }
+  .tarjeta-ultimo { grid-area: ultimo; align-self: start; }
+  .tarjeta-historial { grid-area: historial; }
+  .pasos { grid-template-columns: 1fr; }
   .indicador { grid-template-columns: auto 1fr auto; grid-template-areas: "icono nombre estado" "icono detalle detalle"; padding: .45rem .7rem; }
   .indicador .corto { display: none; }
   .indicador .largo { display: inline; }
@@ -374,13 +514,14 @@ button, .joystick, .indicador {
 
 @media (min-width: 1100px) {
   .app-main {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "aviso aviso aviso"
-      "conectividad conectividad conectividad"
-      "joystick botones actividad"
-      "joystick demo actividad";
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "conectividad actividad" "vista actividad";
   }
+  .zona-conectividad { grid-area: conectividad; }
+  .vista { grid-area: vista; }
+  .vista-control { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .zona-actividad {
     grid-area: actividad;
     position: static;
@@ -395,28 +536,36 @@ button, .joystick, .indicador {
   #btn-actividad, #btn-cerrar-actividad, .fondo-actividad { display: none !important; }
 }
 
-/* Celular horizontal: joystick a la izquierda, lo demás a la derecha. */
+/* Celular horizontal: joystick a la izquierda; acciones y DEMO a la derecha. */
 @media (orientation: landscape) and (max-height: 560px) {
   .app-header { padding-top: max(.3rem, env(safe-area-inset-top)); padding-bottom: .3rem; }
   .app-logo { width: 28px; height: 28px; }
-  .app-main {
+  .app-main { gap: .4rem; padding-top: .4rem; padding-bottom: .4rem; }
+  .vista { gap: .4rem; }
+  .vista-control {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
       "joystick aviso"
-      "joystick conectividad"
       "joystick botones"
       "joystick demo";
-    gap: .4rem;
-    padding-top: .4rem;
-    padding-bottom: .4rem;
   }
   .aviso-clave { grid-area: aviso; }
-  .zona-conectividad { grid-area: conectividad; }
   .zona-joystick { grid-area: joystick; padding: .4rem; }
   .zona-botones { grid-area: botones; }
   .zona-demo { grid-area: demo; align-self: start; }
+  .vista-monitoreo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "aviso aviso" "demo demo" "ultimo historial";
+  }
+  .monitor-aviso { grid-area: aviso; }
+  .monitor-demo { grid-area: demo; }
+  .tarjeta-ultimo { grid-area: ultimo; align-self: start; }
+  .tarjeta-historial { grid-area: historial; }
+  .pasos { display: none; }
   .nota-fisico, .demo-estado { display: none; }
   .aviso-clave { font-size: .74rem; padding: .3rem .6rem; }
   /* Indicadores compactos aunque el ancho sea de tableta */
@@ -425,6 +574,7 @@ button, .joystick, .indicador {
   .indicador .largo, .indicador-detalle { display: none; }
   .indicador-nombre { font-size: .68rem; color: var(--texto-suave); }
   .indicador-estado { font-size: .74rem; }
+  .indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Botones en una línea: icono a la izquierda del texto */
   .zona-botones { padding: .35rem; }
   .botones-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
@@ -433,6 +583,7 @@ button, .joystick, .indicador {
   .btn-comando-texto { text-align: left; }
   .btn-interruptor-estado { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .btn-detener { min-height: 44px; font-size: 1rem; }
+  .nav-vistas a { min-height: 32px; }
   .app-footer { padding-top: .15rem; padding-bottom: max(.15rem, env(safe-area-inset-bottom)); }
 }
 

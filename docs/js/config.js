@@ -25,12 +25,20 @@ export const CONFIG = Object.freeze({
   JOYSTICK_ZONA_NEUTRA: 0.35,       // fracción del radio sin dirección
   JOYSTICK_HISTERESIS: 0.15,        // margen para cambiar de eje sin "parpadeo"
   JOYSTICK_REPETIR_MS: 900,         // reenvío mientras se mantiene una dirección (0 = desactivado)
+
+  // Monitoreo
+  ZONA_HORARIA: "America/Mexico_City",   // las fechas del backend llegan en UTC sin zona; se muestran aquí
+  HISTORIAL_ESPERA_MS: 300,              // agrupa eventos WSS seguidos en una sola consulta del historial
+  HISTORIAL_MAX_FILAS: 10,
+  TOLERANCIA_PERSISTENCIA_MS: 3000,      // margen para asociar un evento WSS con su registro de historial
 });
 
 // Rutas reales de la API (ver Swagger: /docs). No agregar rutas que no existan en el backend.
 export const ENDPOINTS = Object.freeze({
   salud: () => "/salud",
   vehiculo: (idv) => `/vehiculos/${idv}`,
+  estado: (idv) => `/vehiculos/${idv}/estado`,
+  historial: (idv) => `/vehiculos/${idv}/historial`,
   comandos: (idv) => `/vehiculos/${idv}/comandos`,
   demos: (idv) => `/vehiculos/${idv}/demos`,
   ejecucionDemo: (idv) => `/vehiculos/${idv}/demos/ejecucion`,

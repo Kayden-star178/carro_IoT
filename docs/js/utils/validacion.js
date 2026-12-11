@@ -35,6 +35,38 @@ export function demo(dato) {
   };
 }
 
+/** GET /vehiculos/{id}/estado -> {id_vehiculo, registrado, demo_en_ejecucion, estado:{...}|null} */
+export function estadoVehiculo(dato) {
+  if (!dato || typeof dato !== "object" || !esEntero(dato.id_vehiculo)) return null;
+  const e = dato.estado && typeof dato.estado === "object" ? dato.estado : null;
+  return {
+    id_vehiculo: dato.id_vehiculo,
+    registrado: dato.registrado === true,
+    demo_en_ejecucion: dato.demo_en_ejecucion === true,
+    estado: e
+      ? {
+          comando: texto(e.comando, 60),
+          codigo: esEntero(e.codigo) ? e.codigo : null,
+          conectado: booleano(e.conectado),
+          fecha_actualizacion: texto(e.fecha_actualizacion, 40),
+        }
+      : null,
+  };
+}
+
+/** Elemento de GET /vehiculos/{id}/historial -> movimientos[] */
+export function registroHistorial(dato) {
+  if (!dato || !esEntero(dato.id_historial) || !esEntero(dato.id_vehiculo)) return null;
+  return {
+    id_historial: dato.id_historial,
+    id_vehiculo: dato.id_vehiculo,
+    comando: texto(dato.comando, 60),
+    codigo: esEntero(dato.codigo) ? dato.codigo : null,
+    fecha_hora: texto(dato.fecha_hora, 40),
+    origen: texto(dato.origen, 30),
+  };
+}
+
 export function lista(datos, normalizar) {
   if (!Array.isArray(datos)) return [];
   return datos.map(normalizar).filter(Boolean);
