@@ -117,8 +117,8 @@ function filasTabla() {
   aplicarPose(THREE, copia, reposo.pose);
   const med = medirModelo(THREE, copia);
   const filas = [
-    { parte: "total", medida: "largo (modelo medido)", valor: med.largo, fuente: MEDIDAS.total.largo.fuente, nota: `fabricante: ${MEDIDAS.total.largo.valor} mm` },
-    { parte: "total", medida: "alto (modelo medido)", valor: med.alto, fuente: MEDIDAS.total.alto.fuente, nota: `fabricante: ${MEDIDAS.total.alto.valor} mm` },
+    { parte: "total", medida: "largo (modelo medido)", valor: med.largo, fuente: MEDIDAS.reposo.largo.fuente, nota: `fotos en reposo: ${MEDIDAS.reposo.largo.valor} mm · ficha del fabricante: ${MEDIDAS.total.largo.valor} mm (otra pose)` },
+    { parte: "total", medida: "alto (modelo medido)", valor: med.alto, fuente: MEDIDAS.reposo.alto.fuente, nota: `fotos en reposo: ${MEDIDAS.reposo.alto.valor} mm · ficha del fabricante: ${MEDIDAS.total.alto.valor} mm (otra pose)` },
     { parte: "total", medida: "ancho (modelo medido)", valor: med.ancho, fuente: MEDIDAS.total.ancho.fuente, nota: `fabricante: ${MEDIDAS.total.ancho.valor} mm` },
     ...tablaMedidas().filter((f) => f.parte !== "total"),
   ];

@@ -1,4 +1,4 @@
-// Modelo 3D por piezas (grupos Three.js) de la YIGONG YG 258C, a escala real (metros).
+// Modelo 3D por piezas (grupos Three.js) de la YIGONG YG 258C, a escala real (metros), ajustado a las fotos de la unidad.
 // Jerarquía: raiz → chasis → {orugaIzquierda, orugaDerecha, plataforma → {cabina, cubierta,
 // brazoPrincipal → brazoSecundario → cucharon, pistones}}. Cada pivote está en su pasador.
 // Recibe THREE por parámetro (DIP): se puede construir en el navegador o en Node para pruebas.
@@ -11,15 +11,18 @@ const val = (d) => d.valor;
 export function crearMateriales(THREE) {
   const std = (color, rugosidad, metal, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rugosidad, metalness: metal, ...extra });
   return {
-    // Metalicidad baja: sin mapa de entorno, los metales se verían casi negros.
-    naranja: std(0xf2a127, 0.5, 0.05),
-    gris: std(0x9aa0a8, 0.5, 0.12),
-    grisOscuro: std(0x5a6068, 0.6, 0.1),
-    oruga: std(0x2a2d33, 0.85, 0.15),
+    // Colores tomados de las fotos de la unidad real. Metalicidad baja: sin mapa de entorno, los metales se verían negros.
+    amarillo: std(0xd2a03a, 0.45, 0.05),
+    blanco: std(0xeeeee8, 0.4, 0.02),
+    gris: std(0x8d949c, 0.5, 0.15),
+    grisOscuro: std(0x4f565e, 0.6, 0.1),
+    franja: std(0x45597a, 0.5, 0.05),
+    oruga: std(0x1e2025, 0.85, 0.1),
     goma: std(0x1b1d21, 0.9, 0.05),
-    cromo: std(0xe6e9ed, 0.25, 0.5),
-    vidrio: std(0x1d3a4f, 0.08, 0.3, { transparent: true, opacity: 0.75 }),
-    rejilla: std(0x30343b, 0.7, 0.3),
+    cromo: std(0xb8bec6, 0.3, 0.45),
+    acero: std(0x9aa1a9, 0.35, 0.35),
+    vidrio: std(0x16212c, 0.1, 0.2),
+    rejilla: std(0x3a4048, 0.7, 0.3),
   };
 }
 
@@ -60,8 +63,16 @@ function crearOruga(THREE, nombre, z, mat) {
   const ancho = mm(M.oruga.ancho);
   g.position.set(0, mm(alto / 2 + 1.5), mm(z));   // +1.5 mm: grosor del eslabón sobre el suelo
   // bastidor lateral
-  const bastidor = caja(THREE, `${nombre}.bastidor`, mm(recta), mm(alto * 0.55), ancho * 0.7, mat.grisOscuro);
+  const bastidor = caja(THREE, `${nombre}.bastidor`, mm(recta + 6), mm(alto * 0.6), ancho * 0.96, mat.gris);
   g.add(bastidor);
+  // ventanas rectangulares del bastidor (cara exterior), como en la unidad real
+  const exterior = Math.sign(z) * (ancho * 0.48 + mm(0.3));
+  for (let i = 0; i < 4; i++) {
+    const v = caja(THREE, `${nombre}.ventana${i + 1}`, mm(8), mm(alto * 0.26), mm(0.6), mat.grisOscuro);
+    v.position.set(mm(-recta / 2 + 14 + (i * (recta - 28)) / 3), 0, exterior);
+    v.castShadow = false;
+    g.add(v);
+  }
   // rueda motriz (atrás), tensora (adelante) y rodillos
   const ruedas = new THREE.Group();
   ruedas.name = `${nombre}.ruedas`;
@@ -111,9 +122,9 @@ function ubicarEslabones(oruga, fase) {
 function crearPiston(THREE, nombre, mat, datos) {
   const g = new THREE.Group();
   g.name = nombre;
-  const cil = new THREE.Mesh(new THREE.CylinderGeometry(mm(5), mm(5), mm(datos.cilindro), 16), mat.gris);
+  const cil = new THREE.Mesh(new THREE.CylinderGeometry(mm(4), mm(4), mm(datos.cilindro), 16), mat.grisOscuro);
   cil.name = `${nombre}.cilindro`; cil.castShadow = true;
-  const vas = new THREE.Mesh(new THREE.CylinderGeometry(mm(2.6), mm(2.6), mm(datos.vastago), 12), mat.cromo);
+  const vas = new THREE.Mesh(new THREE.CylinderGeometry(mm(2.2), mm(2.2), mm(datos.vastago), 12), mat.cromo);
   vas.name = `${nombre}.vastago`; vas.castShadow = true;
   g.add(cil, vas);
   return g;
@@ -158,39 +169,81 @@ export function construirModelo(THREE) {
   plataforma.position.y = mm(hGiro);
   chasis.add(plataforma);
   const xAtras = -val(P.voladizoTrasero); const xFrente = val(P.largo) + xAtras;
-  const anillo = new THREE.Mesh(new THREE.CylinderGeometry(mm(34), mm(34), mm(6), 32), mat.grisOscuro);
+  const anchoP = val(P.ancho); const altoP = val(P.alto);
+  const anillo = new THREE.Mesh(new THREE.CylinderGeometry(mm(32), mm(32), mm(6), 32), mat.grisOscuro);
   anillo.name = "plataforma.anillo"; anillo.position.y = mm(-3);
-  const base = caja(THREE, "plataforma.base", mm(P.largo), mm(14), mm(P.ancho), mat.gris);
-  base.position.set(mm((xAtras + xFrente) / 2), mm(7), 0);
-  const motor = caja(THREE, "plataforma.motor", mm(92), mm(val(P.alto) - 14), mm(val(P.ancho) - 4), mat.naranja);
-  motor.position.set(mm(xAtras + 46), mm(14 + (val(P.alto) - 14) / 2), 0);
-  const contrapeso = new THREE.Mesh(new THREE.CylinderGeometry(mm(48), mm(48), mm(30), 32, 1, false, Math.PI / 2, Math.PI), mat.grisOscuro);
+  // base gris bajo la carrocería
+  const base = caja(THREE, "plataforma.base", mm(P.largo), mm(6), mm(anchoP + 2), mat.gris);
+  base.position.set(mm((xAtras + xFrente) / 2), mm(3), 0);
+  plataforma.add(anillo, base);
+  // carrocería amarilla: bloque trasero completo + gabinete delantero derecho (la cabina va a la izquierda)
+  const xCab = val(M.cabina.frente) - val(M.cabina.largo);
+  const cuerpo = caja(THREE, "plataforma.motor", mm(xCab - xAtras), mm(altoP), mm(anchoP), mat.amarillo);
+  cuerpo.position.set(mm((xAtras + xCab) / 2), mm(6 + altoP / 2), 0);
+  const gabinete = caja(THREE, "plataforma.gabinete", mm(38), mm(altoP), mm(22), mat.amarillo);
+  gabinete.position.set(mm(xCab + 19), mm(6 + altoP / 2), mm(anchoP / 2 - 11));
+  const pie = caja(THREE, "plataforma.pieBrazo", mm(46), mm(altoP * 0.75), mm(20), mat.amarillo);
+  pie.position.set(mm(xCab + 23), mm(6 + altoP * 0.375), mm(val(M.brazo.pivote.z)));
+  // contrapeso trasero redondeado
+  const contrapeso = new THREE.Mesh(new THREE.CylinderGeometry(mm(altoP / 2), mm(altoP / 2), mm(anchoP), 24, 1, false, Math.PI, Math.PI), mat.amarillo);
   contrapeso.name = "plataforma.contrapeso"; contrapeso.castShadow = true;
-  contrapeso.scale.set(0.35, 1, 1); contrapeso.position.set(mm(xAtras + 48 * 0.35), mm(14 + 15), 0);
-  const rejilla = caja(THREE, "plataforma.rejilla", mm(30), mm(18), mm(1.5), mat.rejilla);
-  rejilla.position.set(mm(xAtras + 30), mm(14 + 24), mm(-val(P.ancho) / 2 + 0.5));
-  plataforma.add(anillo, base, motor, contrapeso, rejilla);
+  contrapeso.rotation.x = Math.PI / 2; contrapeso.scale.set(0.22, 1, 1);
+  contrapeso.position.set(mm(xAtras), mm(6 + altoP / 2), 0);
+  plataforma.add(cuerpo, gabinete, pie, contrapeso);
+  // franja azul y rejilla en ambos costados
+  for (const lado of [-1, 1]) {
+    const zc = lado * (anchoP / 2 + 0.4);
+    const largoFranja = lado < 0 ? xCab - xAtras - 4 : xCab + 38 - xAtras - 4;
+    const franja = caja(THREE, `plataforma.franja${lado < 0 ? "Izq" : "Der"}`, mm(largoFranja), mm(3), mm(1), mat.franja);
+    franja.position.set(mm(xAtras + 2 + largoFranja / 2), mm(6 + altoP * 0.3), mm(zc));
+    const rejilla = caja(THREE, `plataforma.rejilla${lado < 0 ? "Izq" : "Der"}`, mm(16), mm(14), mm(1), mat.rejilla);
+    rejilla.position.set(mm(xAtras + 16), mm(6 + altoP * 0.62), mm(zc));
+    franja.castShadow = rejilla.castShadow = false;
+    plataforma.add(franja, rejilla);
+  }
+  // pasamanos sobre la carrocería
+  for (const zr of [-anchoP / 2 + 4, anchoP / 2 - 4]) {
+    const pasamanos = caja(THREE, `plataforma.pasamanos${zr < 0 ? "Izq" : "Der"}`, mm(70), mm(2), mm(2), mat.grisOscuro);
+    pasamanos.position.set(mm(xAtras + 50), mm(6 + altoP + 4), mm(zr));
+    plataforma.add(pasamanos);
+    for (const xp of [xAtras + 16, xAtras + 50, xAtras + 84]) {
+      const poste = caja(THREE, "plataforma.poste", mm(2), mm(4), mm(2), mat.grisOscuro);
+      poste.position.set(mm(xp), mm(6 + altoP + 2), mm(zr));
+      plataforma.add(poste);
+    }
+  }
 
-  // cabina (izquierda adelante)
+  // cabina blanca (izquierda adelante) con rejilla protectora gris arriba
   const C = M.cabina;
   const cabina = new THREE.Group(); cabina.name = "cabina";
   const cl = val(C.largo); const ca = val(C.alto); const cw = val(C.ancho);
-  cabina.position.set(mm(val(C.frente) - cl / 2), mm(14 + ca / 2), mm(val(C.lado) + cw / 2));
-  const cuerpoCabina = caja(THREE, "cabina.cuerpo", mm(cl), mm(ca), mm(cw), mat.naranja);
-  const parabrisas = caja(THREE, "cabina.parabrisas", mm(1.5), mm(ca * 0.55), mm(cw * 0.8), mat.vidrio);
-  parabrisas.position.set(mm(cl / 2 + 0.6), mm(ca * 0.12), 0);
-  const ventanaLado = caja(THREE, "cabina.ventana", mm(cl * 0.6), mm(ca * 0.5), mm(1.5), mat.vidrio);
-  ventanaLado.position.set(mm(cl * 0.08), mm(ca * 0.12), mm(-cw / 2 - 0.6));
-  cabina.add(cuerpoCabina, parabrisas, ventanaLado);
+  cabina.position.set(mm(val(C.frente) - cl / 2), mm(6 + ca / 2), mm(val(C.lado) + cw / 2));
+  const cuerpoCabina = caja(THREE, "cabina.cuerpo", mm(cl), mm(ca), mm(cw), mat.blanco);
+  const parabrisas = caja(THREE, "cabina.parabrisas", mm(1.2), mm(ca * 0.45), mm(cw * 0.78), mat.vidrio);
+  parabrisas.position.set(mm(cl / 2 + 0.5), mm(ca * 0.12), 0);
+  const ventanaLado = caja(THREE, "cabina.ventana", mm(cl * 0.55), mm(ca * 0.42), mm(1.2), mat.vidrio);
+  ventanaLado.position.set(mm(cl * 0.12), mm(ca * 0.14), mm(-cw / 2 - 0.5));
+  const puerta = caja(THREE, "cabina.puerta", mm(cl * 0.2), mm(ca * 0.42), mm(1.2), mat.vidrio);
+  puerta.position.set(mm(-cl * 0.32), mm(ca * 0.14), mm(-cw / 2 - 0.5));
+  const protector = caja(THREE, "cabina.protector", mm(cl + 4), mm(2), mm(cw + 2), mat.rejilla);
+  protector.position.set(mm(2), mm(ca / 2 + 4), 0);
+  cabina.add(cuerpoCabina, parabrisas, ventanaLado, puerta, protector);
+  for (let i = 0; i < 4; i++) {
+    const barrita = caja(THREE, "cabina.barra", mm(2), mm(4), mm(cw + 2), mat.rejilla);
+    barrita.position.set(mm(-cl / 2 + 4 + (i * (cl - 4)) / 3), mm(ca / 2 + 2), 0);
+    cabina.add(barrita);
+  }
   plataforma.add(cabina);
 
-  // cubierta gris levantada (atrás, arriba)
+  // capó gris del motor (atrás, arriba)
   const cub = M.cubierta;
   const cubierta = new THREE.Group(); cubierta.name = "cubierta";
-  cubierta.position.set(mm(xAtras + 18), mm(val(P.alto)), mm(14));
-  const tapa = caja(THREE, "cubierta.tapa", mm(cub.largo), mm(2), mm(cub.ancho), mat.gris);
-  tapa.position.set(mm(val(cub.largo) / 2), 0, 0);
-  cubierta.add(tapa);
+  cubierta.position.set(mm(xAtras + 18), mm(6 + altoP), 0);
+  const tapa = caja(THREE, "cubierta.tapa", mm(cub.largo), mm(cub.alto), mm(cub.ancho), mat.grisOscuro);
+  tapa.position.set(mm(val(cub.largo) / 2), mm(val(cub.alto) / 2), 0);
+  const lineas = caja(THREE, "cubierta.ventilacion", mm(val(cub.largo) * 0.5), mm(0.8), mm(val(cub.ancho) * 0.6), mat.rejilla);
+  lineas.position.set(mm(val(cub.largo) * 0.4), mm(val(cub.alto) + 0.4), 0);
+  cubierta.add(tapa, lineas);
   cubierta.rotation.z = (val(cub.inclinacion) * Math.PI) / 180;
   plataforma.add(cubierta);
 
@@ -204,8 +257,8 @@ export function construirModelo(THREE) {
   const enBrazo = (p) => enMetros(p, F.pivoteBrazo);
   const grosor = mm(B.grosor); const anchoB = mm(B.ancho);
   brazoPrincipal.add(
-    barra(THREE, "brazoPrincipal.tramoInferior", { x: 0, y: 0 }, enBrazo(F.codo), grosor, anchoB, mat.gris),
-    barra(THREE, "brazoPrincipal.tramoSuperior", enBrazo(F.codo), enBrazo(F.pasadorAntebrazo), grosor * 0.85, anchoB, mat.gris),
+    barra(THREE, "brazoPrincipal.tramoInferior", { x: 0, y: 0 }, enBrazo(F.codo), grosor, anchoB, mat.amarillo),
+    barra(THREE, "brazoPrincipal.tramoSuperior", enBrazo(F.codo), enBrazo(F.pasadorAntebrazo), grosor * 0.78, anchoB, mat.amarillo),
     pasador(THREE, "brazoPrincipal.pasador", { x: 0, y: 0 }, anchoB * 1.6, mat.cromo),
   );
 
@@ -216,7 +269,7 @@ export function construirModelo(THREE) {
   brazoPrincipal.add(brazoSecundario);
   const enAnte = (p) => enMetros(p, F.pasadorAntebrazo);
   brazoSecundario.add(
-    barra(THREE, "brazoSecundario.cuerpo", enAnte(F.anclaAntebrazoVastago), enAnte(F.pasadorCucharon), mm(M.antebrazo.grosor), mm(M.antebrazo.ancho), mat.gris),
+    barra(THREE, "brazoSecundario.cuerpo", enAnte(F.anclaAntebrazoVastago), enAnte(F.pasadorCucharon), mm(M.antebrazo.grosor), mm(M.antebrazo.ancho), mat.amarillo),
     pasador(THREE, "brazoSecundario.pasador", { x: 0, y: 0 }, mm(M.antebrazo.ancho) * 1.6, mat.cromo),
   );
 
@@ -227,23 +280,26 @@ export function construirModelo(THREE) {
   brazoSecundario.add(cucharon);
   const enCuch = (p) => enMetros(p, F.pasadorCucharon);
   const punta = enCuch(F.puntaCucharon);
+  // perfil lateral tomado de las fotos: dorso curvo hacia adelante, boca y dientes hacia la máquina
   const perfil = new THREE.Shape();
-  const alto = mm(M.cucharon.alto);
-  perfil.moveTo(mm(6), mm(4));
-  perfil.lineTo(mm(-14), mm(-4));
-  perfil.quadraticCurveTo(mm(-22), punta.y + alto * 0.35, punta.x - mm(4), punta.y);
-  perfil.lineTo(punta.x + mm(8), punta.y + mm(2));
-  perfil.quadraticCurveTo(mm(9), punta.y + alto * 0.55, mm(10), mm(-6));
-  perfil.lineTo(mm(6), mm(4));
+  const fondo = val(M.cucharon.alto);
+  perfil.moveTo(mm(-6), mm(6));
+  perfil.lineTo(mm(14), mm(6));
+  perfil.quadraticCurveTo(mm(fondo * 0.8), mm(0), mm(fondo * 0.66), mm(-24));
+  perfil.quadraticCurveTo(mm(fondo * 0.45), mm(-46), punta.x + mm(18), punta.y - mm(1));
+  perfil.lineTo(punta.x + mm(4), punta.y);
+  perfil.lineTo(punta.x + mm(6), punta.y + mm(10));
+  perfil.quadraticCurveTo(mm(-4), mm(-20), mm(-6), mm(6));
   const anchoC = mm(M.cucharon.ancho);
   const geoC = new THREE.ExtrudeGeometry(perfil, { depth: anchoC, bevelEnabled: false });
   geoC.translate(0, 0, -anchoC / 2);
-  const cuerpoCuch = new THREE.Mesh(geoC, mat.gris);
+  const cuerpoCuch = new THREE.Mesh(geoC, mat.acero);
   cuerpoCuch.name = "cucharon.cuerpo"; cuerpoCuch.castShadow = true;
   cucharon.add(cuerpoCuch, pasador(THREE, "cucharon.pasador", { x: 0, y: 0 }, anchoC * 0.6, mat.cromo));
-  for (let i = 0; i < 4; i++) {
-    const d = caja(THREE, `cucharon.diente${i + 1}`, mm(7), mm(3), mm(5), mat.grisOscuro);
-    d.position.set(punta.x - mm(5), punta.y, -anchoC / 2 + ((i + 0.5) * anchoC) / 4);
+  const nd = val(M.cucharon.dientes);
+  for (let i = 0; i < nd; i++) {
+    const d = caja(THREE, `cucharon.diente${i + 1}`, mm(7), mm(2.5), mm(3.5), mat.grisOscuro);
+    d.position.set(punta.x + mm(1), punta.y, -anchoC / 2 + ((i + 0.5) * anchoC) / nd);
     cucharon.add(d);
   }
 

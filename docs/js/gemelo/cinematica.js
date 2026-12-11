@@ -22,8 +22,8 @@ export const JERARQUIA = Object.freeze({
  */
 export const ARTICULACIONES = Object.freeze({
   giroCabina: Object.freeze({ nodo: "plataforma", eje: "y", min: -Infinity, max: Infinity, signo: "+ = cabina a la izquierda (vista desde arriba)", fuente: "supuesto" }),
-  brazoPrincipal: Object.freeze({ nodo: "brazoPrincipal", eje: "z", min: -38, max: 10, signo: "+ = sube", fuente: "supuesto" }),
-  brazoSecundario: Object.freeze({ nodo: "brazoSecundario", eje: "z", min: -35, max: 45, signo: "+ = se extiende hacia adelante", fuente: "supuesto" }),
+  brazoPrincipal: Object.freeze({ nodo: "brazoPrincipal", eje: "z", min: -55, max: 10, signo: "+ = sube", fuente: "supuesto" }),
+  brazoSecundario: Object.freeze({ nodo: "brazoSecundario", eje: "z", min: -60, max: 45, signo: "+ = se extiende hacia adelante", fuente: "supuesto" }),
   cucharon: Object.freeze({ nodo: "cucharon", eje: "z", min: -50, max: 70, signo: "+ = abre (punta hacia adelante)", fuente: "supuesto" }),
 });
 
@@ -48,13 +48,13 @@ const Q = { x: v(MEDIDAS.antebrazo.pasadorCucharon.x), y: v(MEDIDAS.antebrazo.pa
 /** Puntos de la pose de la foto (mm, marco de la plataforma). Anclajes de pistones: estimados. */
 export const PUNTOS_FOTO = Object.freeze({
   pivoteBrazo: P0, codo: K, pasadorAntebrazo: S, pasadorCucharon: Q,
-  puntaCucharon: { x: Q.x - 8, y: Q.y - v(MEDIDAS.cucharon.largo) + 4 },
-  // pistón del brazo: base en el frente de la plataforma → punto bajo el brazo
-  anclaBrazoBase: { x: 78, y: 88 }, anclaBrazoVastago: { x: 66, y: 158 },
-  // pistón del antebrazo: base sobre el codo → prolongación superior del antebrazo
-  anclaAntebrazoBase: { x: 88, y: 270 }, anclaAntebrazoVastago: { x: S.x - 18, y: S.y + v(MEDIDAS.antebrazo.extensionSuperior) },
-  // pistón del cucharón (simplificado, sin biela): base en el antebrazo → oreja del cucharón
-  anclaCucharonBase: { x: S.x - 6, y: S.y - 22 }, anclaCucharonVastago: { x: Q.x + 8, y: Q.y + 18 },
+  puntaCucharon: { x: Q.x - 13, y: Q.y - 43 },
+  // pistón del brazo: casi vertical, del frente bajo de la plataforma a la cara frontal del brazo
+  anclaBrazoBase: { x: 50, y: 66 }, anclaBrazoVastago: { x: 38, y: 132 },
+  // pistón del antebrazo: sobre el brazo, del codo a la prolongación superior del antebrazo
+  anclaAntebrazoBase: { x: 40, y: 222 }, anclaAntebrazoVastago: { x: S.x - 12, y: S.y + v(MEDIDAS.antebrazo.extensionSuperior) },
+  // pistón del cucharón (simplificado, sin biela): base cerca del pasador del antebrazo → oreja del cucharón
+  anclaCucharonBase: { x: S.x + 10, y: S.y + 2 }, anclaCucharonVastago: { x: Q.x + 14, y: Q.y + 6 },
 });
 
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });

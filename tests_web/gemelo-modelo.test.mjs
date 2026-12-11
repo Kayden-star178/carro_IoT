@@ -9,12 +9,13 @@ import { MEDIDAS } from "../docs/js/gemelo/medidas.js";
 const modelo = construirModelo(THREE);
 aplicarPose(THREE, modelo, poseInicial());
 
-test("medidas totales del modelo vs fabricante: desviación ≤ 1 %", () => {
+test("medidas del modelo en reposo vs fotos de la unidad (≤ 3 %) y ancho del fabricante (≤ 1 %)", () => {
   const m = medirModelo(THREE, modelo);
-  for (const k of ["largo", "alto", "ancho"]) {
-    const ref = MEDIDAS.total[k].valor;
-    assert.ok(Math.abs(m[k] - ref) / ref <= 0.01, `${k}: modelo ${m[k].toFixed(1)} vs ${ref}`);
+  for (const k of ["largo", "alto"]) {
+    const ref = MEDIDAS.reposo[k].valor;
+    assert.ok(Math.abs(m[k] - ref) / ref <= 0.03, `${k}: modelo ${m[k].toFixed(1)} vs ${ref}`);
   }
+  assert.ok(Math.abs(m.ancho - MEDIDAS.total.ancho.valor) / MEDIDAS.total.ancho.valor <= 0.01, `ancho: ${m.ancho.toFixed(1)}`);
   assert.ok(m.min.y > -0.5, "nada queda bajo el suelo en la pose de la foto");
 });
 

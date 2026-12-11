@@ -59,7 +59,7 @@ export class Visor {
     this.#orto = new THREE.OrthographicCamera(-0.2, 0.2, 0.2, -0.2, 0.001, 10);
     this.#camara = this.#persp;
     this.#controles = new OrbitControls(this.#persp, this.renderer.domElement);
-    this.#controles.target.set(0.04, 0.12, 0);
+    this.#controles.target.set(0.07, 0.11, 0);
     this.#controles.enableDamping = true;
     this.#controles.minDistance = 0.15;
     this.#controles.maxDistance = 3;
@@ -74,7 +74,7 @@ export class Visor {
   agregar(objeto) { this.escena.add(objeto); }
 
   /** Vista ortográfica (sin perspectiva) para superponer fotos, o "perspectiva" para orbitar. */
-  usarVista(nombre, objetivo = new THREE.Vector3(0.06, 0.13, 0), semiAlto = 0.17) {
+  usarVista(nombre, objetivo = new THREE.Vector3(0.075, 0.125, 0), semiAlto = 0.16) {
     if (nombre === "perspectiva") {
       this.#camara = this.#persp;
       this.#controles.enabled = true;

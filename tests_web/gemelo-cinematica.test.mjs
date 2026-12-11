@@ -73,8 +73,11 @@ test("pistones: dentro de su carrera en todo el rango de cada articulación", ()
 
 test("interpenetración: suelo y plataforma", () => {
   assert.equal(poseValida({}).ok, true);
-  assert.match(poseValida({ brazoPrincipal: -38 }).motivo, /suelo/);
-  assert.match(poseValida({ brazoSecundario: -35, cucharon: -50 }).motivo, /plataforma/);
+  assert.match(poseValida({ brazoPrincipal: ARTICULACIONES.brazoPrincipal.min }).motivo, /suelo/);
+  // con la geometría real (brazo largo) el cucharón no alcanza la plataforma dentro de los límites…
+  assert.equal(poseValida({ brazoSecundario: ARTICULACIONES.brazoSecundario.min, cucharon: ARTICULACIONES.cucharon.min }).ok, true);
+  // …pero el detector la protege si se fuerza una pose fuera de límites
+  assert.match(poseValida({ brazoSecundario: -100, cucharon: -50 }).motivo, /plataforma/);
 });
 
 test("oruga: el recorrido de eslabones es continuo y cerrado", () => {

@@ -4,7 +4,7 @@
 //
 // fuente:
 //   "fabricante"  → ficha del producto (29 × 27.5 × 10.5 cm, orugas de 16 cm)
-//   "estimada"    → proporción tomada de la foto del fabricante (perspectiva, incertidumbre ± 10–15 mm)
+//   "estimada"    → proporción tomada de las fotos de la unidad real (sin regla, incertidumbre ± 8–12 mm)
 //   "supuesto"    → no se ve ni se midió; debe confirmarse con el vehículo real
 // Ninguna medida estimada o supuesta habilita el modo REAL.
 
@@ -12,52 +12,61 @@ export const FUENTES = Object.freeze({ fabricante: "fabricante", estimada: "esti
 
 const m = (valor, fuente, nota = "") => Object.freeze({ valor, fuente, nota });
 
+// Las medidas "estimada" salen de las fotos de la unidad real (lado izquierdo, lado derecho, frente y arriba,
+// 11/12/2026), escaladas con el largo de oruga (160 mm) y el ancho exterior (105 mm) del fabricante.
+// Las dos fotos laterales coinciden entre sí en ±5 mm. Sin regla en las fotos: incertidumbre ± 8–12 mm.
 export const MEDIDAS = Object.freeze({
   total: Object.freeze({
-    largo: m(290, "fabricante", "de la parte trasera de la plataforma al frente del cucharón, en la pose de la foto"),
-    alto: m(275, "fabricante", "del suelo a lo alto del brazo principal, en la pose de la foto"),
+    largo: m(290, "fabricante", "pose de la ficha del producto (desconocida); no se usa para ajustar el modelo"),
+    alto: m(275, "fabricante", "pose de la ficha del producto (desconocida); no se usa para ajustar el modelo"),
     ancho: m(105, "fabricante", "ancho exterior de las dos orugas"),
+  }),
+  reposo: Object.freeze({
+    largo: m(350, "estimada", "pose de reposo de las fotos: de la parte trasera de la plataforma al dorso del cucharón"),
+    alto: m(245, "estimada", "pose de reposo de las fotos: del suelo a lo alto del brazo"),
   }),
   oruga: Object.freeze({
     largo: m(160, "fabricante"),
-    ancho: m(26, "estimada"),
-    alto: m(38, "estimada"),
-    separacionCentros: m(79, "estimada", "= ancho total − ancho de oruga"),
-    ruedas: m(7, "estimada", "rodillos visibles en la cara lateral"),
+    ancho: m(25, "estimada", "foto de frente"),
+    alto: m(44, "estimada", "fotos laterales"),
+    separacionCentros: m(80, "estimada", "= ancho total − ancho de oruga"),
+    ruedas: m(5, "estimada", "rodillos bajo el bastidor"),
   }),
   chasis: Object.freeze({
-    largo: m(112, "estimada"), ancho: m(54, "estimada"), alto: m(18, "estimada"), base: m(16, "estimada"),
+    largo: m(72, "estimada"), ancho: m(50, "estimada"), alto: m(40, "estimada"), base: m(14, "estimada"),
   }),
   plataforma: Object.freeze({
-    alturaGiro: m(42, "estimada", "altura del plano de giro sobre el suelo"),
-    largo: m(150, "estimada"), ancho: m(100, "estimada"), alto: m(48, "estimada"),
-    voladizoTrasero: m(85, "estimada", "distancia del eje de giro a la parte trasera"),
+    alturaGiro: m(58, "estimada", "altura del plano de giro (base gris de la carrocería) sobre el suelo"),
+    largo: m(153, "estimada"), ancho: m(96, "estimada"), alto: m(54, "estimada", "carrocería amarilla, sin el capó"),
+    voladizoTrasero: m(95, "estimada", "distancia del eje de giro a la parte trasera"),
   }),
   cabina: Object.freeze({
-    largo: m(52, "estimada"), ancho: m(44, "estimada"), alto: m(52, "estimada"),
-    frente: m(66, "estimada", "x del frente de la cabina"),
-    lado: m(-50, "estimada", "z del costado exterior (lado izquierdo)"),
+    largo: m(51, "estimada"), ancho: m(36, "estimada"), alto: m(58, "estimada"),
+    frente: m(58, "estimada", "x del frente de la cabina"),
+    lado: m(-48, "estimada", "z del costado exterior (lado izquierdo)"),
   }),
   cubierta: Object.freeze({
-    largo: m(58, "estimada"), ancho: m(48, "estimada"), inclinacion: m(62, "estimada", "grados; tapa gris levantada en la foto"),
+    largo: m(52, "estimada", "capó gris del motor, arriba atrás"), ancho: m(60, "estimada"), alto: m(18, "estimada"),
+    inclinacion: m(0, "estimada", "grados; el capó está cerrado en las fotos"),
   }),
   brazo: Object.freeze({
-    pivote: Object.freeze({ x: m(40, "estimada"), y: m(100, "estimada"), z: m(8, "estimada") }),
-    codo: Object.freeze({ x: m(95, "estimada"), y: m(255, "estimada") }),
-    pasadorAntebrazo: Object.freeze({ x: m(182, "estimada", "ajustada para que el largo total cuadre con 290 mm"), y: m(240, "estimada") }),
-    grosor: m(30, "estimada"), ancho: m(18, "estimada"),
-  }),
-  antebrazo: Object.freeze({
-    pasadorCucharon: Object.freeze({ x: m(192, "estimada", "ajustada para que el largo total cuadre con 290 mm"), y: m(110, "estimada") }),
-    extensionSuperior: m(26, "estimada", "prolongación sobre el pasador, donde empuja su pistón"),
+    pivote: Object.freeze({ x: m(25, "estimada"), y: m(108, "estimada"), z: m(12, "estimada", "pie del brazo a la derecha de la cabina") }),
+    codo: Object.freeze({ x: m(42, "estimada"), y: m(205, "estimada") }),
+    pasadorAntebrazo: Object.freeze({ x: m(140, "estimada"), y: m(228, "estimada") }),
     grosor: m(22, "estimada"), ancho: m(16, "estimada"),
   }),
+  antebrazo: Object.freeze({
+    pasadorCucharon: Object.freeze({ x: m(208, "estimada"), y: m(163, "estimada") }),
+    extensionSuperior: m(10, "estimada", "prolongación sobre el pasador, donde empuja su pistón"),
+    grosor: m(15, "estimada"), ancho: m(14, "estimada"),
+  }),
   cucharon: Object.freeze({
-    largo: m(58, "estimada"), ancho: m(46, "estimada"), alto: m(40, "estimada"),
+    largo: m(45, "estimada", "del pasador a la punta de los dientes"), ancho: m(42, "estimada"), alto: m(46, "estimada", "fondo, del filo al dorso"),
+    dientes: m(5, "estimada"),
   }),
   pistones: Object.freeze({
     carrera: m(30, "supuesto", "diferencia entre largo extendido y retraído de cada pistón"),
-    biela: m(0, "supuesto", "la biela del cucharón se simplifica: pistón directo al cucharón hasta tener fotos"),
+    biela: m(0, "supuesto", "la biela del cucharón se simplifica: pistón directo al cucharón"),
   }),
 });
 

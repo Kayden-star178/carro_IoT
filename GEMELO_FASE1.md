@@ -102,3 +102,39 @@ modelará con fotos); un solo pistón visible por articulación.
    que la regla de la foto coincida con la cuadrícula (cada celda = 5 cm).
 3. Anota dónde no coincide (pasadores, alturas, largo de brazos) y escribe tus medidas en la tabla.
 4. Pulsa «Copiar tabla» y mándamela con las fotos.
+
+## Ajuste con fotos de la unidad real (11/12/2026)
+
+Se tomaron 5 fotos de la excavadora: dos laterales, frente, arriba y perspectiva. Las fotos no tienen regla.
+
+**Escala.** Se usaron el largo de oruga (160 mm) y el ancho exterior (105 mm) del fabricante. Las dos fotos laterales coinciden entre sí en ±5 mm. La incertidumbre estimada es de ±8–12 mm.
+
+| Medida | Modelo | Fotos |
+|---|---|---|
+| Largo en reposo | 341 mm | ≈350 mm |
+| Alto en reposo | 247 mm | ≈245 mm |
+| Ancho | 105.2 mm | 105 mm (fabricante) |
+
+El 290 × 275 mm de la ficha del producto corresponde a otra pose (desconocida). Queda registrado, pero ya no se usa para ajustar el modelo.
+
+**Cambios de apariencia**
+- Brazo y antebrazo amarillos.
+- Cabina blanca con rejilla protectora gris.
+- Capó gris del motor, cerrado; se quitó la tapa levantada, que no existe en la unidad.
+- Franja azul y rejilla en los costados, y pasamanos.
+- Bastidor de orugas gris con ventanas.
+- Pistones gris oscuro.
+- Cucharón gris metálico con 5 dientes.
+
+**Cambios de geometría**
+- Brazo más alto y con mayor alcance: el pivote, el codo y los pasadores se midieron en las fotos.
+- Plano de giro a 58 mm.
+- Orugas de 44 mm de alto.
+
+**Límites supuestos ampliados**
+- Brazo principal: −55..10°, para que el cucharón alcance el suelo.
+- Antebrazo: −60..45°.
+
+Con este brazo largo, el cucharón no alcanza la plataforma dentro de los límites. El detector de choque se mantiene para poses forzadas.
+
+**Pendiente.** Los límites y las velocidades siguen siendo supuestos hasta medirlos con el vehículo en marcha.
