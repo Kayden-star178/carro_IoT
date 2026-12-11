@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 
 import pymysql
 from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import Configuracion
@@ -58,6 +59,21 @@ app = FastAPI(
     version="2.6.0",
     openapi_tags=ETIQUETAS,
     lifespan=ciclo_de_vida,
+)
+
+
+# ----------------------- CORS -----------------------
+# Permite que la aplicación de Control publicada en GitHub Pages llame a la API desde el
+# navegador. CORS NO es autenticación: las escrituras siguen exigiendo X-API-Key.
+# La configuración se lee antes del arranque porque los middlewares se registran al importar.
+_origenes_cors = Configuracion.origenes_cors_desde_entorno()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(_origenes_cors),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
+    allow_credentials=False,
+    max_age=600,
 )
 
 

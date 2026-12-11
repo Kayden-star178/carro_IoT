@@ -13,6 +13,9 @@ WebSocket**, y documentación en **Swagger UI**.
 
 El despliegue en AWS está en la sección [Despliegue en Amazon EC2](#despliegue-en-amazon-ec2-examen-26).
 
+**Aplicación web de Control (GitHub Pages):** `https://kayden-star178.github.io/carro_IoT/` — código en `docs/`,
+guía completa en [CONTROL_WEB.md](CONTROL_WEB.md).
+
 ---
 
 ## Reglas de negocio implementadas

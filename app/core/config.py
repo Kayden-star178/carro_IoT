@@ -32,6 +32,7 @@ class Configuracion:
     api_key_admin: str = field(default="", repr=False)
     historial_limite: int = 10
     url_publica: str = "http://localhost:8000"
+    cors_origenes: tuple[str, ...] = ()
 
     VARIABLES_OBLIGATORIAS = (
         "DB_HOST",
@@ -40,6 +41,14 @@ class Configuracion:
         "API_KEY_OPERADOR",
         "API_KEY_ADMIN",
     )
+
+    @staticmethod
+    def origenes_cors_desde_entorno() -> tuple[str, ...]:
+        cors = os.getenv(
+            "CORS_ORIGENES",
+            "https://kayden-star178.github.io,http://localhost:5500,http://127.0.0.1:5500",
+        )
+        return tuple(o.strip().rstrip("/") for o in cors.split(",") if o.strip())
 
     @classmethod
     def desde_entorno(cls) -> "Configuracion":
@@ -66,6 +75,9 @@ class Configuracion:
         if not url_publica.startswith(("http://", "https://")):
             raise ConfiguracionError("URL_PUBLICA debe empezar con http:// o https://")
 
+        # Orígenes web autorizados por CORS (solo esquema + dominio, sin ruta ni "/").
+        cors_origenes = cls.origenes_cors_desde_entorno()
+
         return cls(
             db_host=os.environ["DB_HOST"],
             db_port=puerto,
@@ -77,4 +89,5 @@ class Configuracion:
             api_key_operador=operador,
             api_key_admin=admin,
             url_publica=url_publica,
+            cors_origenes=cors_origenes,
         )
