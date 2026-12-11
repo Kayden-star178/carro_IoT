@@ -8,8 +8,9 @@ from dotenv import load_dotenv
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
 
-# Carga .env si existe (solo en desarrollo local; nunca se sube a GitHub).
-load_dotenv(RAIZ_PROYECTO / ".env")
+# Carga .env si existe (nunca se sube a GitHub). utf-8-sig tolera el BOM que agrega
+# el Bloc de notas de Windows al guardar.
+load_dotenv(RAIZ_PROYECTO / ".env", encoding="utf-8-sig")
 
 
 class ConfiguracionError(RuntimeError):

@@ -285,6 +285,9 @@ Thunder Client / Swagger (Internet)
 | `deploy/vehiculo-iot.service` | Servicio systemd: la API sigue activa al cerrar VS Code o SSH y arranca sola al reiniciar la instancia |
 | `deploy/Caddyfile` | Proxy HTTPS/WSS con certificado automático |
 | `deploy/instalar_ec2.sh` | Instala dependencias, crea el entorno virtual y activa ambos servicios |
+| `deploy/instalar_windows.ps1` | Lo mismo en **Windows Server**: Python, entorno virtual, Caddy como servicio de Windows, Firewall y tarea programada |
+| `deploy/iniciar_api.ps1` | Mantiene uvicorn en ejecución en Windows (lo reinicia si se detiene) |
+| `deploy/actualizar_windows.ps1` | `git pull` + reinicio de la API en Windows |
 
 ### 1. Security Groups
 
@@ -322,6 +325,49 @@ bash deploy/instalar_ec2.sh <tu-dominio>
 
 Al terminar muestra la URL de Swagger y la de WebSocket. Comprueba desde tu computadora
 `https://<tu-dominio>/salud` → `{"api":"ok","rds":"ok"}`.
+
+### 3-bis. Instalación en Windows Server (alternativa a Ubuntu)
+
+Security Group de EC2: **RDP 3389** solo desde My IP (en lugar de SSH 22), **80** y **443** desde 0.0.0.0/0.
+Conéctate por Escritorio remoto y abre **PowerShell como Administrador**:
+
+```powershell
+# 1. Git
+$ProgressPreference = "SilentlyContinue"
+Invoke-WebRequest -UseBasicParsing "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe" -OutFile "$env:TEMP\git.exe"
+Start-Process "$env:TEMP\git.exe" -ArgumentList "/VERYSILENT","/NORESTART" -Wait
+$env:Path += ";C:\Program Files\Git\cmd"
+
+# 2. Código desde GitHub
+cd C:\
+git clone https://github.com/<usuario>/<repositorio>.git
+cd <repositorio>
+copy .env.example .env
+notepad .env     # RDS, claves, URL_PUBLICA=https://<tu-dominio>, DB_SSL_CA=C:/<repositorio>/rds-global-bundle.pem
+
+# 3. Instalación (Python, dependencias, Caddy, Firewall, tarea programada)
+powershell -ExecutionPolicy Bypass -File deploy\instalar_windows.ps1 -Dominio <tu-dominio>
+```
+
+Qué deja configurado:
+
+| Componente | Cómo queda |
+|---|---|
+| API | Tarea programada **VehiculoIoT-API** (cuenta SYSTEM, al iniciar Windows); `iniciar_api.ps1` reinicia uvicorn si se detiene |
+| HTTPS/WSS | Servicio de Windows **caddy** (`C:\caddy`), inicio automático, certificado Let's Encrypt |
+| Firewall | Reglas de entrada TCP 80 y 443 |
+| Registro | `logs\api.log` (uvicorn) y `logs\reinicios.log` |
+
+La API sigue activa al cerrar el Escritorio remoto y arranca sola si se reinicia la instancia.
+
+| Acción (Windows) | Comando |
+|---|---|
+| Estado | `Get-ScheduledTask VehiculoIoT-API` · `Get-Service caddy` |
+| Registro | `Get-Content logs\api.log -Tail 40 -Wait` |
+| Actualizar desde GitHub | `powershell -ExecutionPolicy Bypass -File deploy\actualizar_windows.ps1` |
+
+Para verificar tablas y procedimientos desde Windows Server usa MySQL Workbench instalado en la instancia,
+o el endpoint `GET https://<tu-dominio>/salud`.
 
 ### 4. Verificar RDS desde EC2 (tablas y procedimientos)
 
