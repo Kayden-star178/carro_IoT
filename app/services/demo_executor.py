@@ -52,6 +52,9 @@ class DemoExecutor:
     def en_ejecucion(self, id_vehiculo: int) -> bool:
         return id_vehiculo in self._ejecuciones
 
+    def total_en_ejecucion(self) -> int:
+        return len(self._ejecuciones)
+
     def demo_en_ejecucion(self, id_demo: int) -> bool:
         return any(e.demo.id_demo == id_demo for e in self._ejecuciones.values())
 

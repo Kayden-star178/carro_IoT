@@ -1,4 +1,4 @@
-"""Acceso a Amazon RDS (MySQL) exclusivamente mediante los 21 Stored Procedures."""
+"""Acceso a Amazon RDS (MySQL) exclusivamente mediante Stored Procedures (21 originales + 41 de la 4.3)."""
 
 import logging
 from collections.abc import Iterator
@@ -43,6 +43,48 @@ PROCEDIMIENTOS: dict[str, int] = {
     "sp_obtener_movimientos_demo": 1,
     "sp_actualizar_movimiento_demo": 5,
     "sp_eliminar_movimiento_demo": 1,
+    # ---- Práctica 4.3 (V009): usuarios, catálogo, asignaciones, invitados, auditoría ----
+    "sp_crear_usuario": 4,
+    "sp_obtener_usuario_por_email": 1,
+    "sp_obtener_usuario": 1,
+    "sp_listar_usuarios": 4,
+    "sp_actualizar_usuario": 4,
+    "sp_actualizar_password": 2,
+    "sp_crear_sesion": 3,
+    "sp_validar_sesion": 1,
+    "sp_revocar_sesion": 1,
+    "sp_revocar_sesiones_usuario": 1,
+    "sp_crear_modelo": 3,
+    "sp_listar_modelos": 1,
+    "sp_obtener_modelo": 1,
+    "sp_actualizar_modelo": 5,
+    "sp_guardar_capacidad": 6,
+    "sp_eliminar_capacidad": 2,
+    "sp_obtener_capacidades": 1,
+    "sp_registrar_unidad": 6,
+    "sp_listar_unidades": 6,
+    "sp_obtener_unidad": 1,
+    "sp_actualizar_unidad": 6,
+    "sp_baja_unidad": 1,
+    "sp_guardar_clave_dispositivo": 2,
+    "sp_obtener_clave_dispositivo": 1,
+    "sp_asignar_unidad": 3,
+    "sp_liberar_unidad": 1,
+    "sp_listar_asignaciones": 1,
+    "sp_listar_unidades_usuario": 1,
+    "sp_otorgar_soporte": 3,
+    "sp_revocar_soporte": 1,
+    "sp_contexto_acceso_unidad": 1,
+    "sp_crear_demo_tipada": 5,
+    "sp_baja_demo": 1,
+    "sp_listar_exhibicion": 0,
+    "sp_iniciar_sesion_invitado": 3,
+    "sp_obtener_sesion_invitado": 1,
+    "sp_finalizar_sesion_invitado": 2,
+    "sp_listar_sesiones_invitado_vencidas": 0,
+    "sp_registrar_auditoria": 7,
+    "sp_listar_auditoria": 5,
+    "sp_dashboard": 0,
 }
 
 

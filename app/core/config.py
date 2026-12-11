@@ -33,14 +33,24 @@ class Configuracion:
     historial_limite: int = 10
     url_publica: str = "http://localhost:8000"
     cors_origenes: tuple[str, ...] = ()
+    # Práctica 4.3
+    modo_legado: bool = True          # acepta X-API-Key y lectura anónima (transición)
+    sesion_horas: int = 8             # duración de la sesión de Administrador/Usuario
+    invitado_segundos: int = 300      # 5 minutos por sesión de invitado
 
     VARIABLES_OBLIGATORIAS = (
         "DB_HOST",
         "DB_USER",
         "DB_PASSWORD",
-        "API_KEY_OPERADOR",
-        "API_KEY_ADMIN",
     )
+    VARIABLES_LEGADO = ("API_KEY_OPERADOR", "API_KEY_ADMIN")
+
+    @staticmethod
+    def _bool(nombre: str, defecto: bool) -> bool:
+        valor = os.getenv(nombre)
+        if valor is None or not valor.strip():
+            return defecto
+        return valor.strip().lower() in ("1", "true", "si", "sí", "yes", "on")
 
     @staticmethod
     def origenes_cors_desde_entorno() -> tuple[str, ...]:
@@ -52,7 +62,9 @@ class Configuracion:
 
     @classmethod
     def desde_entorno(cls) -> "Configuracion":
-        faltantes = [v for v in cls.VARIABLES_OBLIGATORIAS if not os.getenv(v)]
+        modo_legado = cls._bool("MODO_LEGADO", True)
+        obligatorias = cls.VARIABLES_OBLIGATORIAS + (cls.VARIABLES_LEGADO if modo_legado else ())
+        faltantes = [v for v in obligatorias if not os.getenv(v)]
         if faltantes:
             raise ConfiguracionError(
                 "Faltan variables de entorno: "
@@ -60,16 +72,20 @@ class Configuracion:
                 + ". Copia .env.example como .env y complétalo."
             )
 
-        operador = os.environ["API_KEY_OPERADOR"]
-        admin = os.environ["API_KEY_ADMIN"]
-        if operador == admin:
+        operador = os.getenv("API_KEY_OPERADOR", "")
+        admin = os.getenv("API_KEY_ADMIN", "")
+        if modo_legado and operador == admin:
             raise ConfiguracionError("API_KEY_OPERADOR y API_KEY_ADMIN deben ser distintas.")
 
         try:
             puerto = int(os.getenv("DB_PORT", "3306"))
             timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+            sesion_horas = int(os.getenv("SESION_HORAS", "8"))
         except ValueError as exc:
-            raise ConfiguracionError("DB_PORT y DB_CONNECT_TIMEOUT deben ser números enteros.") from exc
+            raise ConfiguracionError(
+                "DB_PORT, DB_CONNECT_TIMEOUT y SESION_HORAS deben ser números enteros.") from exc
+        if not 1 <= sesion_horas <= 24:
+            raise ConfiguracionError("SESION_HORAS debe estar entre 1 y 24.")
 
         url_publica = os.getenv("URL_PUBLICA", "http://localhost:8000").rstrip("/")
         if not url_publica.startswith(("http://", "https://")):
@@ -90,4 +106,6 @@ class Configuracion:
             api_key_admin=admin,
             url_publica=url_publica,
             cors_origenes=cors_origenes,
+            modo_legado=modo_legado,
+            sesion_horas=sesion_horas,
         )

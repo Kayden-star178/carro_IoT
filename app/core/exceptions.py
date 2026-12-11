@@ -33,3 +33,18 @@ class ReglaNegocioInvalida(ErrorAplicacion):
 class ServicioNoDisponible(ErrorAplicacion):
     status_code = 503
     codigo = "servicio_no_disponible"
+
+
+class NoAutenticado(ErrorAplicacion):
+    status_code = 401
+    codigo = "no_autenticado"
+
+
+class Prohibido(ErrorAplicacion):
+    status_code = 403
+    codigo = "prohibido"
+
+
+class DemasiadosIntentos(ErrorAplicacion):
+    status_code = 429
+    codigo = "demasiados_intentos"

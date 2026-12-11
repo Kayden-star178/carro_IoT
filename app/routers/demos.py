@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 
 from app.core.exceptions import ConflictoNegocio
-from app.core.security import requiere_admin, requiere_operador
+from app.core.security import Accion
 from app.models.comun import MensajeRespuesta, respuestas_error
 from app.models.demo import (
     Demo,
@@ -13,7 +13,7 @@ from app.models.demo import (
     MovimientoDemoActualizar,
     MovimientoDemoCrear,
 )
-from app.routers.dependencias import ContenedorDep, IdDemo, IdMovimiento, IdVehiculo, sp
+from app.routers.dependencias import ContenedorDep, IdDemo, IdMovimiento, IdVehiculo, acceso, sp
 
 router = APIRouter(prefix="/vehiculos/{id_vehiculo}/demos", tags=["DEMO"])
 router_movimientos = APIRouter(prefix="/vehiculos/{id_vehiculo}/demos/{id_demo}/movimientos",
@@ -27,6 +27,7 @@ def _sin_demo_activa(c, id_demo: int) -> None:
 
 # ======================= DEMO =======================
 @router.get("", response_model=list[Demo], summary="DEMO del vehículo",
+            dependencies=[acceso(Accion.DEMO_VER)],
             description="Lista vacía si el vehículo no tiene DEMO; 404 si no existe."
                         + sp("sp_obtener_vehiculo", "sp_obtener_demos"),
             responses=respuestas_error(404, 503))
@@ -35,6 +36,7 @@ def listar_demos(id_vehiculo: IdVehiculo, c: ContenedorDep):
 
 
 @router.get("/ejecucion", response_model=EjecucionDemo, summary="DEMO en ejecución",
+            dependencies=[acceso(Accion.DEMO_VER)],
             description="Indica si hay una DEMO corriendo para el vehículo y en qué movimiento va. "
                         "Información en memoria del servidor (no consulta RDS).")
 def ejecucion_actual(id_vehiculo: IdVehiculo, c: ContenedorDep):
@@ -42,7 +44,7 @@ def ejecucion_actual(id_vehiculo: IdVehiculo, c: ContenedorDep):
 
 
 @router.post("", response_model=Demo, status_code=status.HTTP_201_CREATED, summary="Crear DEMO",
-             dependencies=[Depends(requiere_operador)],
+             dependencies=[acceso(Accion.DEMO_EDITAR)],
              description="Crea una DEMO vacía; agrega sus movimientos con *Movimientos DEMO*."
                          + sp("sp_obtener_vehiculo", "sp_crear_demo", "sp_obtener_demos"),
              responses=respuestas_error(401, 403, 404, 422, 503))
@@ -51,7 +53,7 @@ def crear_demo(id_vehiculo: IdVehiculo, datos: DemoCrear, c: ContenedorDep):
 
 
 @router.post("/cancelar", response_model=EjecucionDemo, summary="Cancelar la DEMO en ejecución",
-             dependencies=[Depends(requiere_operador)],
+             dependencies=[acceso(Accion.DEMO_EJECUTAR)],
              description="Detiene de inmediato la emisión de movimientos. Por WebSocket se publican "
                          "`demo_cancelada` y `detener`. 409 si no hay DEMO en ejecución. "
                          "Si existe un comando DETENER en el catálogo, queda como último estado."
@@ -63,7 +65,7 @@ async def cancelar_demo(id_vehiculo: IdVehiculo, c: ContenedorDep):
 
 @router.post("/{id_demo}/iniciar", response_model=DemoInicioRespuesta,
              status_code=status.HTTP_202_ACCEPTED, summary="Iniciar DEMO por WebSocket",
-             dependencies=[Depends(requiere_operador)],
+             dependencies=[acceso(Accion.DEMO_EJECUTAR)],
              description=(
                  "Valida que la DEMO exista, esté activa y pertenezca al vehículo; lee sus N "
                  "movimientos con `sp_obtener_movimientos_demo` y los emite en segundo plano por "
@@ -88,7 +90,7 @@ async def iniciar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDe
 
 
 @router.post("/{id_demo}/actualizar", response_model=Demo, summary="Actualizar DEMO",
-             dependencies=[Depends(requiere_operador)],
+             dependencies=[acceso(Accion.DEMO_EDITAR)],
              description="Modifica solo los campos enviados." + sp("sp_obtener_demos", "sp_actualizar_demo"),
              responses=respuestas_error(401, 403, 404, 409, 422, 503))
 def actualizar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, cambios: DemoActualizar,
@@ -98,7 +100,7 @@ def actualizar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, cambios: DemoActua
 
 
 @router.post("/{id_demo}/eliminar", response_model=MensajeRespuesta, summary="Eliminar DEMO",
-             dependencies=[Depends(requiere_admin)],
+             dependencies=[acceso(Accion.ELIMINAR)],
              description="**Requiere clave de administrador.** Elimina la DEMO y sus movimientos."
                          + sp("sp_obtener_demos", "sp_eliminar_demo"),
              responses=respuestas_error(401, 403, 404, 409, 503))
@@ -111,6 +113,7 @@ def eliminar_demo(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
 # ================== MOVIMIENTOS DEMO ==================
 @router_movimientos.get("", response_model=list[MovimientoDemo],
                         summary="Movimientos ordenados de la DEMO",
+                        dependencies=[acceso(Accion.DEMO_VER)],
                         description="Ordenados por `orden`." + sp("sp_obtener_demos", "sp_obtener_movimientos_demo"),
                         responses=respuestas_error(404, 503))
 def listar_movimientos(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDep):
@@ -119,7 +122,7 @@ def listar_movimientos(id_vehiculo: IdVehiculo, id_demo: IdDemo, c: ContenedorDe
 
 @router_movimientos.post("", response_model=MovimientoDemo, status_code=status.HTTP_201_CREATED,
                          summary="Agregar movimiento a la DEMO",
-                         dependencies=[Depends(requiere_operador)],
+                         dependencies=[acceso(Accion.DEMO_EDITAR)],
                          description="El comando debe pertenecer al mismo vehículo (422). `orden` "
                                      "es único dentro de la DEMO (409)."
                                      + sp("sp_obtener_demos", "sp_obtener_comandos_vehiculo",
@@ -133,7 +136,7 @@ def agregar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, datos: Movimien
 
 @router_movimientos.post("/{id_movimiento}/actualizar", response_model=MovimientoDemo,
                          summary="Actualizar movimiento de la DEMO",
-                         dependencies=[Depends(requiere_operador)],
+                         dependencies=[acceso(Accion.DEMO_EDITAR)],
                          description="Modifica solo los campos enviados."
                                      + sp("sp_obtener_movimientos_demo", "sp_actualizar_movimiento_demo"),
                          responses=respuestas_error(401, 403, 404, 409, 422, 503))
@@ -145,7 +148,7 @@ def actualizar_movimiento(id_vehiculo: IdVehiculo, id_demo: IdDemo, id_movimient
 
 @router_movimientos.post("/{id_movimiento}/eliminar", response_model=MensajeRespuesta,
                          summary="Eliminar movimiento de la DEMO",
-                         dependencies=[Depends(requiere_admin)],
+                         dependencies=[acceso(Accion.ELIMINAR)],
                          description="**Requiere clave de administrador.**"
                                      + sp("sp_obtener_movimientos_demo", "sp_eliminar_movimiento_demo"),
                          responses=respuestas_error(401, 403, 404, 409, 503))

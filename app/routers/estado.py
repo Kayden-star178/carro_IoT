@@ -1,9 +1,9 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 
 from app.core.exceptions import ConflictoNegocio
-from app.core.security import requiere_operador
+from app.core.security import Accion
 from app.models.comun import respuestas_error
 from app.models.estado import (
     ConexionSolicitud,
@@ -12,13 +12,14 @@ from app.models.estado import (
     MovimientoRespuesta,
     MovimientoSolicitud,
 )
-from app.routers.dependencias import ContenedorDep, IdVehiculo, sp
+from app.routers.dependencias import ContenedorDep, IdVehiculo, acceso, acceso_actor, sp
 from app.websocket.eventos import FabricaEventos, TipoEvento
 
 router = APIRouter(prefix="/vehiculos/{id_vehiculo}", tags=["Estado y movimientos"])
 
 
 @router.get("/estado", response_model=EstadoRespuesta, summary="Último estado del vehículo",
+            dependencies=[acceso(Accion.VER)],
             description="`registrado=false` y `estado=null` cuando el vehículo existe pero aún "
                         "no tiene estado. 404 si el vehículo no existe."
                         + sp("sp_obtener_vehiculo", "sp_obtener_estado"),
@@ -29,7 +30,6 @@ def obtener_estado(id_vehiculo: IdVehiculo, c: ContenedorDep):
 
 @router.post("/movimientos", response_model=MovimientoRespuesta,
              status_code=status.HTTP_201_CREATED, summary="Ejecutar un movimiento individual",
-             dependencies=[Depends(requiere_operador)],
              description=(
                  "Ejecuta un comando **existente** del catálogo del vehículo (por `id_comando` o "
                  "por `codigo`).\n\n"
@@ -44,7 +44,9 @@ def obtener_estado(id_vehiculo: IdVehiculo, c: ContenedorDep):
              ),
              responses=respuestas_error(401, 403, 404, 409, 422, 503))
 async def ejecutar_movimiento(id_vehiculo: IdVehiculo, solicitud: MovimientoSolicitud,
-                              c: ContenedorDep):
+                              c: ContenedorDep, actor: acceso_actor(Accion.CONTROLAR)):
+    # Invitados: solo comandos permitidos por el modelo (VELOCIDAD no) y origen INVITADO.
+    solicitud = await asyncio.to_thread(c.acceso.verificar_comando, actor, id_vehiculo, solicitud)
     if c.ejecutor_demos.en_ejecucion(id_vehiculo):
         raise ConflictoNegocio("Hay una DEMO en ejecución; cancélala antes de enviar movimientos.")
 
@@ -62,7 +64,7 @@ async def ejecutar_movimiento(id_vehiculo: IdVehiculo, solicitud: MovimientoSoli
 
 
 @router.post("/estado/conexion", response_model=EstadoVehiculo, summary="Actualizar conexión",
-             dependencies=[Depends(requiere_operador)],
+             dependencies=[acceso(Accion.CONEXION)],
              description="Marca el vehículo como conectado/desconectado conservando el último "
                          "comando. No genera historial. Publica `conexion_actualizada`."
                          + sp("sp_obtener_vehiculo", "sp_obtener_estado", "sp_actualizar_estado"),

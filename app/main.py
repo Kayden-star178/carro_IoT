@@ -16,18 +16,23 @@ from fastapi.responses import JSONResponse
 from app.core.config import Configuracion
 from app.core.contenedor import Contenedor
 from app.core.exceptions import ErrorAplicacion
-from app.routers import comandos, demos, estado, historial, vehiculos, websocket
+from app.routers import admin, auth, clientes, comandos, demos, estado, historial, vehiculos, websocket
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("vehiculo_iot")
 
 DESCRIPCION = """
-API local para el **vehículo IoT**. Usa exclusivamente los **21 Stored Procedures**
-del esquema `vehiculo_iot` alojado en **Amazon RDS**.
+API del **vehículo IoT** sobre **Amazon RDS**, solo mediante Stored Procedures
+(21 originales + 41 de la práctica 4.3).
 
 * **GET** consulta, **POST** escribe, actualiza o ejecuta acciones.
-* Las operaciones de escritura y control requieren `X-API-Key` (operador o admin);
-  las de eliminación requieren la clave de **admin**. Usa el botón **Authorize**.
+* **Roles:** Administrador y Usuario inician sesión en `/auth/login` y envían
+  `Authorization: Bearer ses_…`. Un Invitado obtiene `inv_…` en `/invitado/sesiones` (5 min).
+  El ESP8266 usa `X-Device-Key`. Usa el botón **Authorize**.
+* **Autorización por unidad:** cada Usuario solo ve y controla sus unidades; el Administrador
+  opera unidades de clientes solo con su autorización de soporte; el Invitado solo la unidad que
+  reservó y sin VELOCIDAD ni DEMO.
+* `X-API-Key` (práctica 2.5) solo funciona con `MODO_LEGADO=1`.
 * **Movimiento individual** → estado + historial (una transacción) → WebSocket.
 * **DEMO** → N movimientos por WebSocket, actualiza estado, **sin historial**.
 * WebSocket: `wss://<dominio>/ws/vehiculos/{id_vehiculo}` (local: `ws://localhost:8000/...`; ver README).
@@ -40,6 +45,10 @@ ETIQUETAS = [
     {"name": "Historial", "description": "sp_obtener_historial (máximo 10 movimientos individuales)"},
     {"name": "DEMO", "description": "sp_crear_demo · sp_obtener_demos · sp_actualizar_demo · sp_eliminar_demo · ejecución por WebSocket"},
     {"name": "Movimientos DEMO", "description": "sp_agregar_movimiento_demo · sp_obtener_movimientos_demo · sp_actualizar_movimiento_demo · sp_eliminar_movimiento_demo"},
+    {"name": "Sesión", "description": "Inicio y cierre de sesión, identidad y contraseña"},
+    {"name": "Administración", "description": "Usuarios, modelos, capacidades, unidades, asignaciones, claves de dispositivo, bitácora y panel"},
+    {"name": "Mis vehículos", "description": "Unidades del comprador y autorización de soporte"},
+    {"name": "Invitado", "description": "Unidades en exhibición y sesiones de 5 minutos"},
     {"name": "Sistema", "description": "Salud del servicio y de la conexión a RDS"},
 ]
 
@@ -48,15 +57,20 @@ ETIQUETAS = [
 async def ciclo_de_vida(app: FastAPI):
     configuracion = Configuracion.desde_entorno()
     app.state.contenedor = Contenedor(configuracion)
+    app.state.contenedor.vigilante.iniciar()
+    if configuracion.modo_legado:
+        logger.warning("MODO_LEGADO=1: se aceptan X-API-Key y lectura anónima (práctica 2.5). "
+                       "Desactívalo cuando la app use inicio de sesión.")
     logger.info("API lista en %s — Swagger en %s/docs", configuracion.url_publica, configuracion.url_publica)
     yield
+    await app.state.contenedor.vigilante.detener()
     await app.state.contenedor.ejecutor_demos.cancelar_todas()
 
 
 app = FastAPI(
     title="API Vehículo IoT",
     description=DESCRIPCION,
-    version="2.6.0",
+    version="4.3.0",
     openapi_tags=ETIQUETAS,
     lifespan=ciclo_de_vida,
 )
@@ -71,7 +85,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(_origenes_cors),
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-API-Key"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Key"],
     allow_credentials=False,
     max_age=600,
 )
@@ -92,7 +106,7 @@ async def manejar_error_aplicacion(_: Request, exc: ErrorAplicacion):
 async def manejar_integridad(_: Request, exc: pymysql.err.IntegrityError):
     codigo_mysql = exc.args[0] if exc.args else None
     mensajes = {
-        1062: "Ya existe un registro con esos datos únicos (nombre, código u orden repetido).",
+        1062: "Ya existe un registro con esos datos únicos (nombre, serie, correo, código u orden repetido).",
         1451: "El registro está en uso por otros datos (por ejemplo, un comando usado en una DEMO).",
         1452: "Se hace referencia a un registro que no existe.",
     }
@@ -138,6 +152,10 @@ def salud(request: Request):
     return {"api": "ok", "rds": "ok"}
 
 
+app.include_router(auth.router)
+app.include_router(admin.router)
+app.include_router(clientes.router_usuario)
+app.include_router(clientes.router_invitado)
 app.include_router(vehiculos.router)
 app.include_router(comandos.router)
 app.include_router(estado.router)

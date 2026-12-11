@@ -14,7 +14,9 @@ class TipoEvento(str, Enum):
     DEMO_FIN = "demo_fin"
     DEMO_CANCELADA = "demo_cancelada"
     DEMO_ERROR = "demo_error"
-    DETENER = "detener"                        # finalización segura tras cualquier DEMO
+    DETENER = "detener"                        # finalización segura (DEMO, invitado, baja)
+    SESION_INVITADO = "sesion_invitado"        # inicio/fin de la sesión de invitado en la unidad
+    ACCESO_FINALIZADO = "acceso_finalizado"    # el servidor cierra la conexión (4401/4403)
     ERROR = "error"
     PONG = "pong"
 
