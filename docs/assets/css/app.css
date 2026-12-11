@@ -470,7 +470,7 @@ button, .joystick, .indicador {
   .app-titulo { order: 1; }
   .nav-vistas { order: 2; flex: 0 0 auto; display: flex; }
   .nav-vistas a { padding: 0 .9rem; }
-  #btn-actividad, #btn-clave { order: 3; }
+  #btn-actividad, #btn-admin, #btn-clave { order: 3; }
 }
 
 @media (min-width: 768px) {

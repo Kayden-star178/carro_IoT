@@ -1,0 +1,155 @@
+/* Administración — página desplazable (a diferencia de Control) con el mismo tema oscuro. */
+:root {
+  --fondo: #0b1d26;
+  --tarjeta: #12303d;
+  --tarjeta-borde: #1f4b5c;
+  --texto: #e8f1f4;
+  --texto-suave: #a9c1ca;
+  --acento: #2ec4b6;
+  --ok: #3ddc84;
+  --aviso: #ffc857;
+  --mal: #ff6b6b;
+  --info: #6cb4ff;
+  --foco: 0 0 0 3px #ffd166;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--fondo);
+  background-image: radial-gradient(circle at 20% 0, #15394a 0, var(--fondo) 38rem);
+  background-repeat: no-repeat;
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:focus-visible { outline: none; box-shadow: var(--foco) !important; }
+.salto { position: absolute; left: 1rem; top: 1rem; z-index: 30; background: #ffd166; color: #000; padding: .5rem 1rem; border-radius: .5rem; }
+[hidden] { display: none !important; }
+
+/* ---------- encabezado ---------- */
+.admin-header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: .7rem;
+  padding: .6rem max(1rem, env(safe-area-inset-right)) .6rem max(1rem, env(safe-area-inset-left));
+  background: rgba(11, 29, 38, .92);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--tarjeta-borde);
+}
+.admin-titulo { flex: 1 1 auto; min-width: 0; }
+.admin-titulo h1 { font-size: 1.15rem; margin: 0; font-weight: 700; }
+.admin-usuario { margin: 0; font-size: .82rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-acciones { display: flex; gap: .4rem; flex: none; }
+.admin-acciones .btn { min-height: 36px; }
+@media (max-width: 575.98px) { .texto-largo { display: none; } }
+
+.admin-main { flex: 1 1 auto; width: 100%; max-width: 1180px; margin: 0 auto; padding: 1rem; }
+.admin-footer { text-align: center; color: var(--texto-suave); font-size: .8rem; padding: .8rem; }
+.admin-footer p { margin: 0; }
+
+/* ---------- login ---------- */
+.tarjeta-login {
+  max-width: 400px; margin: 3rem auto;
+  background: var(--tarjeta); border: 1px solid var(--tarjeta-borde); border-radius: .9rem;
+  padding: 1.4rem;
+}
+.tarjeta-login h2 { font-size: 1.2rem; }
+
+/* ---------- pestañas ---------- */
+.tabs-admin {
+  display: flex; gap: .35rem; overflow-x: auto; padding-bottom: .3rem; margin-bottom: 1rem;
+  scrollbar-width: thin;
+}
+.tabs-admin a {
+  flex: none; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 38px; padding: 0 .9rem;
+  border: 1px solid var(--tarjeta-borde); border-radius: .6rem;
+  color: var(--texto); text-decoration: none; background: var(--tarjeta);
+}
+.tabs-admin a:hover { background: #173c4b; }
+.tabs-admin a.activo { background: var(--acento); border-color: var(--acento); color: #04201d; font-weight: 700; }
+@media (max-width: 575.98px) {
+  .tabs-admin { flex-wrap: wrap; overflow: visible; }
+  .tabs-admin a { flex: 1 1 30%; justify-content: center; padding: 0 .5rem; min-height: 40px; }
+  .admin-main { padding: .75rem; }
+}
+
+/* ---------- secciones ---------- */
+.seccion-admin, .detalle-admin:not(:empty) {
+  background: var(--tarjeta); border: 1px solid var(--tarjeta-borde); border-radius: .9rem; padding: 1rem;
+}
+.detalle-admin:not(:empty) { margin-top: 1rem; background: #0f2a35; }
+.barra-seccion { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.barra-seccion h2 { font-size: 1.1rem; margin: 0; }
+.barra-seccion h3 { font-size: 1rem; margin: 0; display: flex; align-items: center; gap: .5rem; }
+.filtros { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.filtros > * { flex: 1 1 180px; max-width: 320px; }
+
+/* ---------- indicadores ---------- */
+.rejilla-indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .6rem; }
+.indicador-admin {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6rem;
+  background: #0f2a35; border: 1px solid var(--tarjeta-borde); border-radius: .7rem; padding: .7rem;
+}
+.indicador-admin-icono { grid-row: span 2; font-size: 1.4rem; color: var(--acento); align-self: center; }
+.indicador-admin strong { font-size: 1.45rem; line-height: 1.1; }
+.indicador-admin span:last-child { font-size: .8rem; color: var(--texto-suave); }
+
+/* ---------- tablas ---------- */
+.tabla-admin-caja { overflow-x: auto; border: 1px solid var(--tarjeta-borde); border-radius: .6rem; }
+.tabla-admin { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.tabla-admin th, .tabla-admin td { padding: .5rem .6rem; border-bottom: 1px solid #1a4050; vertical-align: middle; }
+.tabla-admin th { background: #0f2a35; color: var(--texto-suave); font-weight: 600; text-align: left; white-space: nowrap; }
+.tabla-admin tbody tr:last-child td { border-bottom: 0; }
+.tabla-admin .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla-admin .acciones { width: 1%; white-space: nowrap; }
+.tabla-admin .col-mini { width: 52px; }
+.fila-elegible { cursor: pointer; }
+.fila-elegible:hover, .fila-elegible:focus-visible { background: #173c4b; }
+.fila-vacia td { text-align: center; color: var(--texto-suave); padding: 1rem; }
+.detalle-json { display: inline-block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; color: var(--texto-suave); }
+
+.miniatura { width: 40px; height: 40px; border-radius: .5rem; object-fit: contain; background: #0b1d26;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--texto-suave); flex: none; }
+
+.paginador { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; margin-top: .6rem; font-size: .85rem; color: var(--texto-suave); }
+
+.datos-unidad { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .5rem 1rem; margin: 0; }
+.datos-unidad dt { font-size: .75rem; color: var(--texto-suave); font-weight: 500; }
+.datos-unidad dd { margin: 0; }
+
+/* ---------- chips ---------- */
+.chip { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .76rem; font-weight: 600; border: 1px solid; white-space: nowrap; }
+.chip-ok { color: var(--ok); border-color: rgba(61, 220, 132, .5); background: rgba(61, 220, 132, .1); }
+.chip-aviso { color: var(--aviso); border-color: rgba(255, 200, 87, .5); background: rgba(255, 200, 87, .1); }
+.chip-mal { color: var(--mal); border-color: rgba(255, 107, 107, .5); background: rgba(255, 107, 107, .1); }
+.chip-info { color: var(--info); border-color: rgba(108, 180, 255, .5); background: rgba(108, 180, 255, .1); }
+.chip-neutro { color: var(--texto-suave); border-color: var(--tarjeta-borde); }
+
+/* ---------- diálogos ---------- */
+.dlg-admin {
+  width: min(480px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto;
+  border: 1px solid var(--tarjeta-borde); border-radius: .9rem; padding: 1.2rem;
+  background: var(--tarjeta); color: var(--texto);
+}
+.dlg-admin::backdrop { background: rgba(0, 0, 0, .6); }
+.dlg-admin h2 { font-size: 1.1rem; margin-bottom: .8rem; }
+.dlg-error { min-height: 1.2rem; color: var(--mal); font-size: .88rem; margin: .5rem 0; }
+.dlg-acciones { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .8rem; }
+.aviso-secreto { color: var(--aviso); font-size: .88rem; }
+
+/* ---------- avisos ---------- */
+.avisos { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; display: flex; flex-direction: column; gap: .5rem; max-width: min(420px, calc(100vw - 2rem)); }
+.aviso { display: flex; gap: .5rem; align-items: flex-start; padding: .7rem .9rem; border-radius: .7rem; background: #0f2a35;
+  border: 1px solid var(--tarjeta-borde); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font-size: .9rem; }
+.aviso-ok i { color: var(--ok); }
+.aviso-error { border-color: rgba(255, 107, 107, .6); }
+.aviso-error i { color: var(--mal); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aviso { animation: entrar .18s ease-out; }
+  @keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+}
