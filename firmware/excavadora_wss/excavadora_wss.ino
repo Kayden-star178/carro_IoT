@@ -1,8 +1,14 @@
 /*
-  Excavadora IoT - Examen 3.1
+  Excavadora IoT - Examen 3.1 + Practica 4.3 (etapa 8: clave propia del dispositivo)
   ESP8266 (Feather HUZZAH) + WiFiManager + WebSocket seguro (WSS) + 2x74HC595 + PC817
 
-  Flujo: Swagger (HTTPS) -> FastAPI en EC2 -> evento WSS -> este firmware -> 74HC595 -> PC817 -> boton del control
+  Flujo: App web / Swagger (HTTPS) -> FastAPI en EC2 -> evento WSS -> este firmware -> 74HC595 -> PC817 -> boton del control
+
+  Practica 4.3: el ESP8266 se identifica con la CLAVE DE SU UNIDAD (X-Device-Key: dev_...).
+    - La clave la genera el Administrador en la web (Administracion > Unidades > Generar clave ESP).
+    - Se escribe en el portal de WiFiManager junto con el ID de la unidad. NUNCA va en este codigo
+      ni en GitHub: se guarda en la memoria flash del ESP8266 (LittleFS, /config.json).
+    - El servidor marca la unidad como "conectada" mientras este WebSocket esta abierto.
 
   Bibliotecas (Arduino IDE > Administrar bibliotecas):
     - WiFiManager   (tzapu)            >= 2.0.17
@@ -10,11 +16,13 @@
     - ArduinoJson   (Benoit Blanchon)  >= 7.0
   Placa: "Adafruit Feather HUZZAH ESP8266" (paquete esp8266 by ESP8266 Community)
 
-  Serial (115200): R/r = borrar Wi-Fi y abrir portal | 0 = paro inmediato | s = estado
+  Serial (115200): R/r = borrar Wi-Fi y abrir portal | K/k = abrir portal para cambiar ID/clave
+                   0 = paro inmediato | s = estado
   Boton de restablecimiento: GPIO5 a GND durante 5 s = borrar Wi-Fi y abrir portal
 */
 
 #include <ESP8266WiFi.h>
+#include <LittleFS.h>
 #include <WiFiManager.h>
 #include <WebSocketsClient.h>
 #include <ArduinoJson.h>
@@ -22,7 +30,7 @@
 // ===================== CONFIGURACION =====================
 const char*    WS_HOST        = "carro-iot-ketzenia.duckdns.org";  // dominio publico (sin https://)
 const uint16_t WS_PORT        = 443;                                // WSS
-const int      VEHICULO_ID    = 2;   // <-- id_vehiculo real en RDS (lo muestra datos_excavadora.sql)
+const int      VEHICULO_ID_DEFECTO = 2;   // solo si el portal aun no guardo uno (EXC-0002 en RDS)
 const char*    PORTAL_NOMBRE  = "Excavadora-IoT";                   // red del portal WiFiManager
 const uint16_t PORTAL_TIMEOUT_S = 180;                              // si nadie configura, reinicia
 
@@ -39,9 +47,14 @@ const uint32_t PULSO_BOTON_MS         = 150;   // pulsacion corta: luz, musica, 
 const uint32_t MAX_ACTIVACION_MS      = 5000;  // RN10: limite absoluto de cualquier pulsacion
 const uint32_t TIEMPO_MUERTO_MS       = 40;    // RN09: pausa entre liberar una orden y activar otra
 const uint32_t RESET_PULSADO_MS       = 5000;
+const uint32_t REINTENTO_WSS_MS       = 3000;   // reconexion normal
+const uint32_t REINTENTO_RECHAZO_MS   = 30000;  // si el servidor rechaza la clave, no insistir cada 3 s
 // =========================================================
 
 #define BIT(n) ((uint16_t)1u << (n))
+
+String claveEnmascarada();   // definida mas abajo (configuracion en flash)
+void   abrirPortalConfig();
 
 enum TipoAccion : uint8_t { MANTENER, PULSO, PARO };
 
@@ -73,6 +86,13 @@ const size_t TOTAL_ACCIONES = sizeof(ACCIONES) / sizeof(ACCIONES[0]);
 WebSocketsClient webSocket;
 WiFiManager      wm;
 char             wsRuta[40];
+
+// Configuracion guardada en flash (portal WiFiManager -> /config.json)
+const char* ARCHIVO_CONFIG = "/config.json";
+int  vehiculoId = VEHICULO_ID_DEFECTO;
+char claveDispositivo[64] = "";      // dev_ + 43 caracteres
+char cabeceras[96] = "";             // "X-Device-Key: dev_..."
+bool configNueva = false;
 
 uint16_t    mascaraActiva   = 0;
 uint32_t    liberarEn       = 0;
@@ -186,7 +206,7 @@ void procesarMensaje(const uint8_t* payload, size_t length) {
   const char* nombre = doc["comando"] | "-";
   const char* marca  = doc["marca_temporal"] | "";
 
-  if (idv != VEHICULO_ID) {                                 // RN06
+  if (idv != vehiculoId) {                                  // RN06
     Serial.printf("[IGNORADO] evento %s para vehiculo %d\n", tipo, idv);
     return;
   }
@@ -235,8 +255,21 @@ void procesarMensaje(const uint8_t* payload, size_t length) {
 
   if (strcmp(tipo, "conexion_actualizada") == 0 || strcmp(tipo, "pong") == 0) return;
 
-  if (strcmp(tipo, "error") == 0) {
+  if (strcmp(tipo, "sesion_invitado") == 0) {
+    Serial.printf("[INFO]     sesion de invitado %s\n", (bool)(doc["datos"]["activa"] | false) ? "iniciada" : "terminada");
+    return;
+  }
+
+  if (strcmp(tipo, "error") == 0 || strcmp(tipo, "acceso_finalizado") == 0) {
+    int cierre = doc["datos"]["codigo_cierre"] | 0;
     Serial.printf("[ERROR]    servidor: %s\n", (const char*)(doc["datos"]["mensaje"] | ""));
+    if (cierre == 4401 || cierre == 4403) {
+      // Clave ausente, equivocada o regenerada: no tiene caso reintentar cada 3 s.
+      todoApagado("acceso rechazado");
+      Serial.println("[CLAVE]    el servidor rechazo la clave de este dispositivo.");
+      Serial.println("[CLAVE]    Genera la clave en Administracion > Unidades y cargala con el comando K.");
+      webSocket.setReconnectInterval(REINTENTO_RECHAZO_MS);
+    }
     return;
   }
 
@@ -247,6 +280,7 @@ void eventoWebSocket(WStype_t tipo, uint8_t* payload, size_t length) {
   switch (tipo) {
     case WStype_CONNECTED:
       wssConectado = true;
+      webSocket.setReconnectInterval(REINTENTO_WSS_MS);
       todoApagado("WSS conectado");                         // espera una orden nueva (RN15)
       Serial.printf("[WSS]      CONECTADO a wss://%s%s\n", WS_HOST, wsRuta);
       break;
@@ -273,13 +307,103 @@ void eventoWebSocket(WStype_t tipo, uint8_t* payload, size_t length) {
 void mostrarDatosConexion() {
   Serial.println("------------------------------------------------");
   Serial.printf("Dispositivo : ESP8266 chip %06X  MAC %s\n", ESP.getChipId(), WiFi.macAddress().c_str());
-  Serial.printf("Vehiculo    : %d\n", VEHICULO_ID);
+  Serial.printf("Vehiculo    : %d\n", vehiculoId);
+  Serial.printf("Clave       : %s\n", claveEnmascarada().c_str());
   Serial.printf("Wi-Fi       : %s  (%s)\n", WiFi.SSID().c_str(),
                 WiFi.status() == WL_CONNECTED ? "conectado" : "sin conexion");
   Serial.printf("IP          : %s   RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
   Serial.printf("WSS         : wss://%s%s  (%s)\n", WS_HOST, wsRuta, wssConectado ? "conectado" : "desconectado");
   Serial.printf("Salida      : %s\n", mascaraActiva ? nombreActivo : "ninguna (seguro)");
   Serial.println("------------------------------------------------");
+}
+
+// ---------------------------------------------------------------------------
+// Configuracion en flash: ID de la unidad y clave del dispositivo
+// ---------------------------------------------------------------------------
+String claveEnmascarada() {
+  size_t n = strlen(claveDispositivo);
+  if (n == 0) return "(sin clave: solo funciona con MODO_LEGADO=1 en el servidor)";
+  if (n < 12) return "(clave con formato invalido)";
+  // Nunca se imprime completa: solo el prefijo y los ultimos 4 caracteres.
+  return String(claveDispositivo).substring(0, 6) + "..." + String(claveDispositivo + n - 4);
+}
+
+void cargarConfig() {
+  if (!LittleFS.begin()) {
+    Serial.println("[CONFIG]   no se pudo montar LittleFS; se usan valores por defecto");
+    return;
+  }
+  File f = LittleFS.open(ARCHIVO_CONFIG, "r");
+  if (!f) {
+    Serial.println("[CONFIG]   sin configuracion guardada (abre el portal para escribir la clave)");
+    return;
+  }
+  JsonDocument d;
+  if (deserializeJson(d, f) == DeserializationError::Ok) {
+    vehiculoId = d["vehiculo"] | VEHICULO_ID_DEFECTO;
+    strlcpy(claveDispositivo, d["clave"] | "", sizeof(claveDispositivo));
+  }
+  f.close();
+}
+
+void guardarConfig() {
+  JsonDocument d;
+  d["vehiculo"] = vehiculoId;
+  d["clave"] = claveDispositivo;
+  File f = LittleFS.open(ARCHIVO_CONFIG, "w");
+  if (!f) {
+    Serial.println("[CONFIG]   no se pudo guardar /config.json");
+    return;
+  }
+  serializeJson(d, f);
+  f.close();
+  Serial.printf("[CONFIG]   guardado: unidad %d, clave %s\n", vehiculoId, claveEnmascarada().c_str());
+}
+
+void alGuardarParametros() { configNueva = true; }
+
+// Campos del portal. La clave NO se precarga (el portal es una red abierta): vacio = conservar la actual.
+char textoVehiculo[8];
+WiFiManagerParameter pAyuda("<p>Unidad y clave del dispositivo (Administracion &gt; Unidades).</p>");
+WiFiManagerParameter pVehiculo("vehiculo", "ID de la unidad (id_vehiculo)", "", 6);
+WiFiManagerParameter pClave("clave", "Clave del dispositivo dev_... (vacio = conservar)", "", 63);
+
+void aplicarParametros() {
+  if (!configNueva) return;
+  configNueva = false;
+  int id = atoi(pVehiculo.getValue());
+  if (id > 0) vehiculoId = id;
+  const char* clave = pClave.getValue();
+  if (strlen(clave) > 0) {
+    if (strncmp(clave, "dev_", 4) == 0 && strlen(clave) >= 20) {
+      strlcpy(claveDispositivo, clave, sizeof(claveDispositivo));
+    } else {
+      Serial.println("[CONFIG]   clave ignorada: debe empezar con dev_ (copiala completa desde Administracion)");
+    }
+  }
+  guardarConfig();
+}
+
+void prepararPortal() {
+  snprintf(textoVehiculo, sizeof(textoVehiculo), "%d", vehiculoId);
+  pVehiculo.setValue(textoVehiculo, 6);
+  wm.addParameter(&pAyuda);
+  wm.addParameter(&pVehiculo);
+  wm.addParameter(&pClave);
+  wm.setSaveParamsCallback(alGuardarParametros);
+  wm.setSaveConfigCallback(alGuardarParametros);
+}
+
+void abrirPortalConfig() {
+  todoApagado("portal de configuracion");
+  webSocket.disconnect();
+  Serial.printf("[CONFIG]   portal abierto: conecta el telefono a \"%s\" y escribe la clave\n", PORTAL_NOMBRE);
+  wm.setConfigPortalTimeout(PORTAL_TIMEOUT_S);
+  wm.startConfigPortal(PORTAL_NOMBRE);
+  configNueva = true;          // el portal se cerro: aplicar lo que se haya escrito
+  aplicarParametros();
+  delay(300);
+  ESP.restart();               // reconectar con la configuracion nueva
 }
 
 void restablecerWifi(const char* origen) {
@@ -326,6 +450,7 @@ void revisarSerial() {
   while (Serial.available() > 0) {
     char c = Serial.read();
     if (c == 'R' || c == 'r') restablecerWifi("Monitor Serie");
+    else if (c == 'K' || c == 'k') abrirPortalConfig();
     else if (c == '0') todoApagado("paro desde Monitor Serie");
     else if (c == 's' || c == 'S') mostrarDatosConexion();
   }
@@ -345,7 +470,8 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.println("\n\n=== Excavadora IoT: ESP8266 + WiFiManager + WSS + 74HC595 ===");
-  snprintf(wsRuta, sizeof(wsRuta), "/ws/vehiculos/%d", VEHICULO_ID);
+  cargarConfig();
+  prepararPortal();
 
   // Wi-Fi sin contrasenas en el firmware: WiFiManager guarda las credenciales en flash.
   WiFi.mode(WIFI_STA);
@@ -362,11 +488,20 @@ void setup() {
     ESP.restart();
   }
   wifiConectado = true;
+  aplicarParametros();         // si el portal se uso ahora, guardar ID y clave en flash
 
-  // WSS hacia FastAPI en EC2 (TLS sobre el puerto 443).
+  // WSS hacia FastAPI en EC2 (TLS sobre el puerto 443) con la clave de ESTA unidad.
+  snprintf(wsRuta, sizeof(wsRuta), "/ws/vehiculos/%d", vehiculoId);
+  if (strlen(claveDispositivo) > 0) {
+    snprintf(cabeceras, sizeof(cabeceras), "X-Device-Key: %s", claveDispositivo);
+    webSocket.setExtraHeaders(cabeceras);
+  } else {
+    Serial.println("[CLAVE]    sin clave de dispositivo: el servidor la exigira al desactivar MODO_LEGADO.");
+    Serial.println("[CLAVE]    Escribe K en el Monitor Serie para abrir el portal y cargarla.");
+  }
   webSocket.beginSSL(WS_HOST, WS_PORT, wsRuta);
   webSocket.onEvent(eventoWebSocket);
-  webSocket.setReconnectInterval(3000);
+  webSocket.setReconnectInterval(REINTENTO_WSS_MS);
   webSocket.enableHeartbeat(15000, 3000, 2);   // detecta una conexion muerta en ~20 s
 
   mostrarDatosConexion();

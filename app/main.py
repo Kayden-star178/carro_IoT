@@ -5,6 +5,7 @@ EC2:    servicio systemd (deploy/vehiculo-iot.service) detrás de Caddy (HTTPS/W
         Usar UN solo worker: los clientes WebSocket y las DEMO viven en memoria del proceso.
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -53,10 +54,22 @@ ETIQUETAS = [
 ]
 
 
+def _reiniciar_conexiones(contenedor) -> None:
+    try:
+        for v in contenedor.vehiculos.listar():
+            estado = contenedor.estados.estado_actual(v.id_vehiculo)
+            if estado and estado.conectado:
+                contenedor.estados.actualizar_conexion(v.id_vehiculo, False)
+    except Exception:
+        logger.warning("No se pudieron reiniciar los estados de conexión", exc_info=True)
+
+
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
     configuracion = Configuracion.desde_entorno()
     app.state.contenedor = Contenedor(configuracion)
+    # Nadie está conectado al arrancar: cada ESP8266 se marca "conectado" al abrir su WebSocket.
+    await asyncio.to_thread(_reiniciar_conexiones, app.state.contenedor)
     app.state.contenedor.vigilante.iniciar()
     if configuracion.modo_legado:
         logger.warning("MODO_LEGADO=1: se aceptan X-API-Key y lectura anónima (práctica 2.5). "

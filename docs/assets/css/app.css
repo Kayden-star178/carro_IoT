@@ -704,3 +704,13 @@ body[data-rol="invitado"] .nav-vistas { grid-template-columns: 1fr 1fr; }
 .unidad .unidad-datos { flex: 1 1 10rem; }
 .unidad-libre { color: var(--ok) !important; font-weight: 600; }
 .unidad-ocupada { color: var(--pendiente) !important; font-weight: 600; }
+
+/* ======================= Práctica 4.3 · etapa 8 (vehículo físico) ======================= */
+.estado-fisico { display: inline-flex; align-items: center; gap: .25rem; font-size: .78em; font-weight: 600; margin-left: .25rem; }
+.estado-fisico[hidden] { display: none; }
+.estado-fisico::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: currentColor; }
+.estado-fisico[data-estado="ok"] { color: var(--ok); }
+.estado-fisico[data-estado="mal"] { color: var(--mal); }
+.estado-fisico::before { width: 8px; height: 8px; flex: none; }
+@media (max-width: 599px) { .estado-fisico { font-size: 0; gap: 0; } }
+@media (max-width: 599px) { .app-usuario { display: none; } }   /* prioridad: unidad, estado físico y reloj */

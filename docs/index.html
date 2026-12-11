@@ -31,7 +31,9 @@
     <img src="./assets/img/favicon.svg" alt="" width="36" height="36" class="app-logo">
     <div class="app-titulo">
       <h1>Control IoT</h1>
-      <p class="app-vehiculo"><span id="nombre-vehiculo">Cargando vehículo…</span> <span id="usuario-actual" class="app-usuario"></span>
+      <p class="app-vehiculo"><span id="nombre-vehiculo">Cargando vehículo…</span>
+        <span id="estado-fisico" class="estado-fisico" role="status" hidden></span>
+        <span id="usuario-actual" class="app-usuario"></span>
         <span id="reloj-invitado" class="reloj-invitado" role="timer" hidden></span></p>
     </div>
     <button id="btn-actividad" type="button" class="btn btn-outline-light btn-icono" aria-controls="zona-actividad"
@@ -87,7 +89,7 @@
           <span class="indicador-detalle"></span>
         </li>
       </ul>
-      <p class="nota-fisico">Estos indicadores no confirman que el vehículo físico esté conectado.</p>
+      <p id="nota-fisico" class="nota-fisico">Estos indicadores son del navegador y del servidor; el estado del vehículo físico (ESP8266) aparece junto a su nombre.</p>
     </section>
 
     <!-- ===================== VISTA CONTROL ===================== -->

@@ -103,6 +103,12 @@ class App {
     });
     this.socket.on("error", (mensaje) => this.actividad.agregar(mensaje, "error"));
     this.socket.on("sin_acceso", (mensaje) => this.#sinAcceso(mensaje));
+    // Vehículo físico: el servidor lo marca conectado mientras el ESP8266 mantiene su WebSocket (clave propia).
+    this.socket.on("evento", (e) => {
+      if ((e.tipo === "estado_actual" || e.tipo === "conexion_actualizada") && typeof e.datos.conectado === "boolean") {
+        this.#mostrarFisico(e.datos.conectado);
+      }
+    });
     this.salud.on("estado", (e) => {
       this.panel.setSalud(e);
       if (e.cambio && e.api !== "comprobando") {
@@ -147,6 +153,16 @@ class App {
       await http.post("/auth/logout", undefined, { autenticado: true }).catch(() => {});
       terminarSesion();
     });
+  }
+
+  #mostrarFisico(conectado) {
+    const el = $("#estado-fisico");
+    el.hidden = false;
+    el.dataset.estado = conectado ? "ok" : "mal";
+    el.textContent = conectado ? "Vehículo en línea" : "Vehículo sin conexión";
+    el.title = conectado
+      ? "El ESP8266 de esta unidad está conectado al servidor con su clave."
+      : "El ESP8266 no está conectado: las órdenes se registran pero no se ejecutan físicamente.";
   }
 
   #modoInvitado() {

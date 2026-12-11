@@ -17,7 +17,7 @@ import pymysql
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.exceptions import ErrorAplicacion, NoAutenticado, Prohibido, RecursoNoEncontrado
-from app.core.security import Accion
+from app.core.security import Accion, TipoActor
 from app.websocket.eventos import FabricaEventos, TipoEvento
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,23 @@ CIERRE_NO_AUTENTICADO = 4401
 CIERRE_PROHIBIDO = 4403
 CIERRE_VEHICULO_INEXISTENTE = 4404
 CIERRE_BD_NO_DISPONIBLE = 4503
+
+
+async def _marcar_dispositivo(contenedor, id_vehiculo: int, conectado: bool) -> None:
+    """El ESP8266 autenticado con su clave define si la unidad física está en línea."""
+    try:
+        estado = await asyncio.to_thread(contenedor.estados.actualizar_conexion, id_vehiculo, conectado)
+        await contenedor.ws.publicar(id_vehiculo, FabricaEventos.crear(
+            TipoEvento.CONEXION, id_vehiculo, comando=estado.comando, codigo=estado.codigo,
+            conectado=estado.conectado, fuente="dispositivo"))
+        logger.info("Unidad %s: dispositivo %s", id_vehiculo, "conectado" if conectado else "desconectado")
+    except Exception:
+        logger.warning("No se pudo actualizar la conexión del dispositivo %s", id_vehiculo, exc_info=True)
+
+
+async def _quedan_dispositivos(contenedor, id_vehiculo: int) -> bool:
+    return any(v == id_vehiculo and a is not None and a.tipo is TipoActor.DISPOSITIVO
+               for v, _, a in await contenedor.ws.conexiones())
 
 
 def _identificar(websocket: WebSocket, contenedor, id_vehiculo: int):
@@ -92,6 +109,9 @@ async def websocket_vehiculo(websocket: WebSocket, id_vehiculo: int):
 
     # 2. A partir de aquí recibe eventos de su vehículo (y solo de él).
     await contenedor.ws.conectar(id_vehiculo, websocket, actor)
+    es_dispositivo = actor is not None and actor.tipo is TipoActor.DISPOSITIVO
+    if es_dispositivo:
+        await _marcar_dispositivo(contenedor, id_vehiculo, True)
     try:
         while True:
             texto = await websocket.receive_text()
@@ -102,6 +122,8 @@ async def websocket_vehiculo(websocket: WebSocket, id_vehiculo: int):
         logger.warning("Error en WebSocket del vehículo %s", id_vehiculo, exc_info=True)
     finally:
         await contenedor.ws.desconectar(id_vehiculo, websocket)
+        if es_dispositivo and not await _quedan_dispositivos(contenedor, id_vehiculo):
+            await _marcar_dispositivo(contenedor, id_vehiculo, False)
 
 
 async def _atender_mensaje(websocket: WebSocket, contenedor, id_vehiculo: int, texto: str) -> None:

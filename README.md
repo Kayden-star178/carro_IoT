@@ -407,6 +407,10 @@ Usa `https://<tu-dominio>` y `wss://<tu-dominio>`; nunca `localhost`.
 
 ## Firmware ESP8266 de la excavadora (examen 3.1)
 
+> **Práctica 4.3, etapa 8:** el firmware ahora se identifica con la clave de su unidad
+> (`X-Device-Key`), que se carga desde el portal de WiFiManager (comando `K`). Ver
+> [`FIRMWARE_CLAVE.md`](FIRMWARE_CLAVE.md).
+
 `firmware/excavadora_wss/excavadora_wss.ino` — un solo programa con WiFiManager, cliente WSS,
 procesamiento JSON y control de 2×74HC595 en cascada que accionan los PC817 del control remoto.
 
