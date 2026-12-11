@@ -53,4 +53,8 @@ export const ENDPOINTS = Object.freeze({
   logout: () => "/auth/logout",
   misVehiculos: () => "/mis-vehiculos",
   unidadesAdmin: () => "/admin/unidades",
+  exhibicion: () => "/exhibicion",
+  sesionInvitado: () => "/invitado/sesiones",
+  miSesionInvitado: () => "/invitado/sesion",
+  finalizarInvitado: () => "/invitado/sesion/finalizar",
 });

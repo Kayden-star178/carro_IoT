@@ -1,7 +1,8 @@
-// Armazón de la aplicación. Primero ACCESO (inicio de sesión y «Mis vehículos»); con la unidad
-// elegida crea los servicios COMPARTIDOS (API con sesión, una sola conexión WSS con ticket, salud,
-// conectividad, actividad) y las vistas CONTROL, MONITOREO y DEMO.
-import { CONFIG } from "./config.js";
+// Armazón de la aplicación. Primero ACCESO (inicio de sesión y «Mis vehículos», o catálogo de
+// INVITADO); con la unidad elegida crea los servicios COMPARTIDOS (API con sesión, una sola conexión
+// WSS con ticket, salud, conectividad, actividad) y las vistas CONTROL, MONITOREO y DEMO.
+// Modo invitado: 5 minutos, sin DEMO ni VELOCIDAD, con cuenta regresiva en el encabezado.
+import { CONFIG, ENDPOINTS } from "./config.js";
 import { HttpClient } from "./api/http-client.js";
 import { VehiculoApi } from "./api/vehiculo-api.js";
 import { SesionStore } from "./domain/sesion-store.js";
@@ -12,13 +13,15 @@ import { SocketClient, ESTADO_WS } from "./ws/socket-client.js";
 import { PanelConectividad } from "./ui/panel-conectividad.js";
 import { Actividad } from "./ui/actividad.js";
 import { Navegacion } from "./ui/navegacion.js";
-import { PantallaAcceso, olvidarVehiculo, pedirListaDeVehiculos } from "./ui/pantalla-acceso.js";
+import { PantallaAcceso, dejarAviso, olvidarVehiculo, pedirListaDeVehiculos } from "./ui/pantalla-acceso.js";
+import { RelojInvitado } from "./ui/reloj-invitado.js";
 import { VistaControl } from "./vistas/vista-control.js";
 import { VistaMonitoreo } from "./vistas/vista-monitoreo.js";
 import { VistaDemos } from "./vistas/vista-demos.js";
 import { $ } from "./utils/dom.js";
 
 const sesion = new SesionStore("iot.sesion");
+const invitado = new SesionStore("iot.invitado");
 let saliendo = false;
 
 /** Sesión vencida, revocada o cerrada: vuelve al inicio de sesión. */
@@ -30,19 +33,31 @@ function terminarSesion() {
   location.reload();
 }
 
+/** Fin de la prueba de invitado: vuelve al catálogo con un mensaje. */
+function terminarInvitado(mensaje) {
+  if (saliendo) return;
+  saliendo = true;
+  invitado.borrar();
+  dejarAviso(mensaje);
+  history.replaceState(null, "", `${location.pathname}${location.search}#invitado`);
+  location.reload();
+}
+
 const http = new HttpClient({
   baseUrl: CONFIG.API_BASE_URL,
   timeoutMs: CONFIG.HTTP_TIMEOUT_MS,
-  obtenerToken: () => sesion.token,
-  alNoAutorizado: terminarSesion,
+  obtenerToken: () => sesion.token ?? invitado.token,
+  alNoAutorizado: () => (invitado.token ? terminarInvitado("Tu sesión de invitado terminó.") : terminarSesion()),
 });
 
 class App {
-  constructor(idVehiculo) {
-    const usuario = sesion.obtener().usuario;
+  constructor({ tipo, idVehiculo }) {
+    this.esInvitado = tipo === "invitado";
+    const usuario = this.esInvitado ? { nombre: "Invitado", rol: "INVITADO" } : sesion.obtener().usuario;
     this.usuario = usuario;
     // Interfaz que esperan las vistas: «¿hay credencial para operar?»
-    this.auth = { obtener: () => sesion.token, get tieneClave() { return Boolean(sesion.token); } };
+    const credencial = () => (this.esInvitado ? invitado.token : sesion.token);
+    this.auth = { obtener: credencial, get tieneClave() { return Boolean(credencial()); } };
     this.api = new VehiculoApi(http, idVehiculo, CONFIG.ORIGEN);
     this.socket = new SocketClient({
       url: "",
@@ -62,7 +77,9 @@ class App {
 
     this.control = new VistaControl({
       api: this.api, auth: this.auth, socket: this.socket, actividad: this.actividad,
-      alSesionTerminada: terminarSesion,
+      alSesionTerminada: this.esInvitado ? () => terminarInvitado("Tu sesión de invitado terminó.") : terminarSesion,
+      sinDemo: this.esInvitado,
+      codigosPermitidos: this.esInvitado ? new Set(invitado.obtener()?.codigos ?? []) : null,
     });
     this.ultimo = new UltimoMovimiento(CONFIG.TOLERANCIA_PERSISTENCIA_MS);
     this.historial = new HistorialService(this.api, {
@@ -73,7 +90,7 @@ class App {
     this.monitoreo = new VistaMonitoreo($("#vista-monitoreo"), {
       api: this.api, socket: this.socket, ultimo: this.ultimo, historial: this.historial, actividad: this.actividad,
     });
-    this.demos = new VistaDemos($("#vista-demos"), { api: this.api, rol: usuario.rol });
+    this.demos = this.esInvitado ? null : new VistaDemos($("#vista-demos"), { api: this.api, rol: usuario.rol });
   }
 
   async iniciar() {
@@ -95,10 +112,13 @@ class App {
     });
 
     this.control.comandos.on("estado", (e) => this.ultimo.registrarEnvioLocal(e.codigo, e.estado));
-    this.demos.on("cambio", () => this.control.recargarDemos());
+    this.demos?.on("cambio", () => this.control.recargarDemos());
 
+    const vistas = { control: $("#vista-control"), monitoreo: $("#vista-monitoreo") };
+    if (this.demos) vistas.demos = $("#vista-demos");
+    else document.querySelector('.nav-vistas [data-vista="demos"]').hidden = true;
     this.navegacion = new Navegacion({
-      vistas: { control: $("#vista-control"), monitoreo: $("#vista-monitoreo"), demos: $("#vista-demos") },
+      vistas,
       enlaces: document.querySelectorAll(".nav-vistas [data-vista]"),
       titulos: { control: "Control IoT", monitoreo: "Monitoreo IoT", demos: "DEMO · Control IoT" },
       inicial: "control",
@@ -112,6 +132,10 @@ class App {
   }
 
   #encabezado() {
+    if (this.esInvitado) {
+      this.#modoInvitado();
+      return;
+    }
     $("#usuario-actual").textContent = `${this.usuario.nombre} · ${this.usuario.rol === "ADMIN" ? "Administrador" : "Comprador"}`;
     $("#btn-admin").hidden = this.usuario.rol !== "ADMIN";
     $("#btn-vehiculos").addEventListener("click", () => {
@@ -125,7 +149,39 @@ class App {
     });
   }
 
+  #modoInvitado() {
+    document.body.dataset.rol = "invitado";
+    $("#usuario-actual").textContent = "Invitado";
+    $("#btn-admin").hidden = true;
+    $("#btn-vehiculos").hidden = true;
+    const terminar = $("#btn-salir");
+    terminar.title = "Terminar mi prueba";
+    terminar.querySelector(".visually-hidden").textContent = "Terminar mi prueba";
+    terminar.addEventListener("click", async () => {
+      this.socket.desconectar();
+      await http.post(ENDPOINTS.finalizarInvitado(), undefined, { autenticado: true }).catch(() => {});
+      terminarInvitado("Terminaste tu prueba. ¡Gracias por probarla!");
+    });
+
+    this.reloj = new RelojInvitado($("#reloj-invitado"));
+    this.reloj.on("ultimo_minuto", () => this.actividad.agregar("Te queda 1 minuto de prueba.", "info"));
+    this.reloj.on("fin", () => terminarInvitado("Tu tiempo de prueba terminó. La unidad se detuvo."));
+    // Hora de fin según el servidor (el reloj del dispositivo puede estar desfasado).
+    http.get(ENDPOINTS.miSesionInvitado())
+      .then(({ datos }) => this.reloj.iniciar(Number.isInteger(datos?.segundos_restantes) ? datos.segundos_restantes : 0))
+      .catch(() => {});
+    this.socket.on("evento", (e) => {
+      if (e.tipo === "sesion_invitado" && e.datos?.activa === false) {
+        terminarInvitado("Tu tiempo de prueba terminó. La unidad se detuvo.");
+      }
+    });
+  }
+
   #sinAcceso(mensaje) {
+    if (this.esInvitado) {
+      terminarInvitado("Tu sesión de invitado terminó.");
+      return;
+    }
     this.actividad.agregar(`${mensaje} Volviendo a «Mis vehículos»…`, "error");
     setTimeout(() => {
       pedirListaDeVehiculos();
@@ -136,7 +192,7 @@ class App {
   #alCambiarVista(nombre) {
     if (nombre === "monitoreo") this.monitoreo.activar();
     else this.monitoreo.desactivar();
-    if (nombre === "demos") this.demos.activar();
+    if (nombre === "demos") this.demos?.activar();
   }
 
   #verificarContenidoMixto() {
@@ -148,9 +204,9 @@ class App {
 }
 
 async function arrancar() {
-  const acceso = new PantallaAcceso($("#acceso"), { http, sesion });
-  const idVehiculo = await acceso.obtenerVehiculo();
-  await new App(idVehiculo).iniciar();
+  const pantalla = new PantallaAcceso($("#acceso"), { http, sesion, invitado });
+  const acceso = await pantalla.obtenerAcceso();
+  await new App(acceso).iniciar();
 }
 
 arrancar().catch((error) => console.error("No se pudo iniciar la aplicación", error));

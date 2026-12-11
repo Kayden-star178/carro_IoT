@@ -34,7 +34,11 @@ export class SesionStore {
   }
 
   guardar(sesion) {
-    const crudo = JSON.stringify({ token: sesion.token, expira_en: sesion.expira_en, usuario: sesion.usuario });
+    // Solo campos conocidos (nunca la contraseña). Invitado: unidad y comandos permitidos.
+    const crudo = JSON.stringify({
+      token: sesion.token, expira_en: sesion.expira_en, usuario: sesion.usuario,
+      id_vehiculo: sesion.id_vehiculo ?? null, codigos: Array.isArray(sesion.codigos) ? sesion.codigos : null,
+    });
     this.#memoria = crudo;
     try { sessionStorage.setItem(this.#llave, crudo); } catch { /* memoria */ }
   }

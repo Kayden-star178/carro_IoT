@@ -3,7 +3,7 @@ import asyncio
 from fastapi import APIRouter, status
 
 from app.core.exceptions import ConflictoNegocio
-from app.core.security import Accion
+from app.core.security import Accion, TipoActor
 from app.models.comun import respuestas_error
 from app.models.estado import (
     ConexionSolicitud,
@@ -16,6 +16,16 @@ from app.routers.dependencias import ContenedorDep, IdVehiculo, acceso, acceso_a
 from app.websocket.eventos import FabricaEventos, TipoEvento
 
 router = APIRouter(prefix="/vehiculos/{id_vehiculo}", tags=["Estado y movimientos"])
+
+
+async def _vigilar_invitado(c, id_vehiculo: int, codigo: int) -> None:
+    """Invitado: un comando MANTENER se detiene solo si no llega otro antes de su duración máxima."""
+    capacidades = await asyncio.to_thread(c.acceso.capacidades_invitado, id_vehiculo)
+    cap = next((x for x in capacidades if x["codigo"] == codigo), None)
+    if cap and cap["tipo"] == "MANTENER" and cap["duracion_max_ms"] > 0:
+        c.vigilante.programar_paro(id_vehiculo, cap["duracion_max_ms"])
+    elif cap and cap["tipo"] == "PARO":
+        c.vigilante.cancelar_paro(id_vehiculo)
 
 
 @router.get("/estado", response_model=EstadoRespuesta, summary="Último estado del vehículo",
@@ -56,6 +66,8 @@ async def ejecutar_movimiento(id_vehiculo: IdVehiculo, solicitud: MovimientoSoli
         TipoEvento.MOVIMIENTO, id_vehiculo, comando=comando.nombre, codigo=comando.codigo,
         id_comando=comando.id_comando, origen=solicitud.origen,
     ))
+    if actor is not None and actor.tipo is TipoActor.INVITADO:
+        await _vigilar_invitado(c, id_vehiculo, comando.codigo)
     return MovimientoRespuesta(
         mensaje="Movimiento registrado en estado e historial.",
         id_vehiculo=id_vehiculo, comando=comando, origen=solicitud.origen,

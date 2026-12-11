@@ -1,11 +1,25 @@
-// Acceso a la app de Control: inicio de sesión y «Mis vehículos» (elegir la unidad a controlar).
+// Acceso a la app de Control: inicio de sesión, «Mis vehículos» (elegir la unidad a controlar) y
+// catálogo público de INVITADO (unidades en exhibición, sesión de 5 minutos).
 // Comprador: sus unidades asignadas, con autorización de soporte. Administrador: unidades del sistema.
 import { ENDPOINTS } from "../config.js";
 import { crear, icono } from "../utils/dom.js";
 import { fechaServidor, formatoHora } from "../utils/fecha.js";
 
 const LLAVE_VEHICULO = "iot.vehiculo";
-const LLAVE_ELEGIR = "iot.elegir";   // el usuario pidió ver «Mis vehículos» (no entrar directo)
+const LLAVE_ELEGIR = "iot.elegir";
+const LLAVE_AVISO = "iot.aviso";      // mensaje para mostrar tras recargar (p. ej. «tu tiempo terminó»)
+
+export function dejarAviso(texto) {
+  try { sessionStorage.setItem(LLAVE_AVISO, texto); } catch { /* nada */ }
+}
+
+function tomarAviso() {
+  try {
+    const t = sessionStorage.getItem(LLAVE_AVISO);
+    sessionStorage.removeItem(LLAVE_AVISO);
+    return t;
+  } catch { return null; }
+}   // el usuario pidió ver «Mis vehículos» (no entrar directo)
 const ESTADOS = { DISPONIBLE: "Disponible", ASIGNADO: "De un cliente", EXHIBICION: "Exhibición", INACTIVO: "Inactiva" };
 
 export function vehiculoGuardado() {
@@ -38,18 +52,42 @@ export class PantallaAcceso {
   #raiz;
   #http;
   #sesion;
+  #invitado;
 
-  constructor(raiz, { http, sesion }) {
+  constructor(raiz, { http, sesion, invitado }) {
     this.#raiz = raiz;
     this.#http = http;
     this.#sesion = sesion;
+    this.#invitado = invitado;
   }
 
-  /** Resuelve con el id del vehículo elegido; mientras tanto muestra el inicio de sesión o la lista. */
+  /**
+   * Resuelve con {tipo: "usuario"|"invitado", idVehiculo}; mientras tanto muestra el inicio de
+   * sesión, «Mis vehículos» o el catálogo de invitado.
+   */
+  async obtenerAcceso() {
+    let aviso = tomarAviso();
+    let catalogo = location.hash === "#invitado";
+    for (;;) {
+      const inv = this.#invitado.obtener();
+      if (inv) return { tipo: "invitado", idVehiculo: this.#cerrar(inv.id_vehiculo, false) };
+      if (this.#sesion.obtener()) return { tipo: "usuario", idVehiculo: await this.obtenerVehiculo() };
+      if (catalogo) {
+        const id = await this.#catalogoInvitado(aviso);
+        if (id) return { tipo: "invitado", idVehiculo: this.#cerrar(id, false) };
+        catalogo = false;   // «Tengo cuenta»: volver al inicio de sesión
+      } else {
+        catalogo = (await this.#iniciarSesion(aviso)) === "catalogo";
+      }
+      aviso = null;
+    }
+  }
+
+  /** Con sesión iniciada: id del vehículo elegido en «Mis vehículos». */
   async obtenerVehiculo() {
     let mostrarLista = quiereLista();
     for (;;) {
-      if (!this.#sesion.obtener()) await this.#iniciarSesion();
+      if (!this.#sesion.obtener()) return this.obtenerAcceso().then((a) => a.idVehiculo);
       let unidades;
       try {
         unidades = await this.#unidades();
@@ -69,8 +107,8 @@ export class PantallaAcceso {
     }
   }
 
-  #cerrar(id) {
-    guardarVehiculo(id);
+  #cerrar(id, recordar = true) {
+    if (recordar) guardarVehiculo(id);
     this.#raiz.hidden = true;
     delete document.body.dataset.modo;
     return id;
@@ -94,7 +132,7 @@ export class PantallaAcceso {
   }
 
   // ------------------------------ inicio de sesión ------------------------------
-  #iniciarSesion() {
+  #iniciarSesion(aviso) {
     return new Promise((resolver) => {
       const email = crear("input", { clase: "form-control mb-2", attrs: { id: "acceso-email", type: "email", autocomplete: "username", maxlength: "120", required: "" } });
       const password = crear("input", { clase: "form-control", attrs: { id: "acceso-password", type: "password", autocomplete: "current-password", maxlength: "128", required: "" } });
@@ -115,7 +153,7 @@ export class PantallaAcceso {
           password.value = "";
           this.#sesion.guardar(datos);
           olvidarVehiculo();
-          resolver();
+          resolver("sesion");
         } catch (ex) {
           error.textContent = ex.message;
         } finally {
@@ -123,10 +161,16 @@ export class PantallaAcceso {
           enviar.disabled = false;
         }
       });
+      const probar = crear("button", { clase: "btn btn-outline-light w-100", attrs: { type: "button", id: "acceso-invitado" } },
+        [icono("stopwatch"), document.createTextNode(" Probar una unidad como invitado (5 min)")]);
+      probar.addEventListener("click", () => resolver("catalogo"));
       this.#mostrar(
+        ...(aviso ? [crear("p", { clase: "acceso-aviso", texto: aviso, attrs: { role: "status" } })] : []),
         crear("h2", {}, [icono("person-lock"), document.createTextNode(" Iniciar sesión")]),
         crear("p", { clase: "acceso-nota", texto: "Entra con la cuenta que te dio tu proveedor para controlar tus vehículos." }),
         form,
+        crear("div", { clase: "acceso-separador", texto: "o" }),
+        probar,
       );
       email.focus();
     });
@@ -204,6 +248,90 @@ export class PantallaAcceso {
         lista, aviso, crear("div", { clase: "acceso-pie" }, pie),
       );
     });
+  }
+
+  // ------------------------------ catálogo de invitado ------------------------------
+  /** Unidades en exhibición (público). Resuelve con el id reservado o null para volver al inicio. */
+  #catalogoInvitado(aviso) {
+    return new Promise((resolver) => {
+      const lista = crear("ul", { clase: "lista-unidades", attrs: { id: "lista-exhibicion", "aria-busy": "true" } },
+        [crear("li", { clase: "unidad-vacia", texto: "Cargando unidades en exhibición…" })]);
+      const estado = crear("p", { clase: "acceso-aviso", texto: aviso ?? "", attrs: { role: "status", "aria-live": "polite" } });
+      const actualizar = crear("button", { clase: "btn btn-outline-light btn-sm", attrs: { type: "button" } },
+        [icono("arrow-clockwise"), document.createTextNode(" Actualizar")]);
+      const volver = crear("button", { clase: "btn btn-outline-light btn-sm", attrs: { type: "button", id: "invitado-volver" } },
+        [icono("person-lock"), document.createTextNode(" Tengo cuenta")]);
+      volver.addEventListener("click", () => {
+        if (location.hash === "#invitado") history.replaceState(null, "", location.pathname + location.search);
+        resolver(null);
+      });
+
+      const cargar = async () => {
+        lista.setAttribute("aria-busy", "true");
+        try {
+          const { datos } = await this.#http.get(ENDPOINTS.exhibicion());
+          const unidades = Array.isArray(datos) ? datos : [];
+          lista.replaceChildren();
+          if (!unidades.length) lista.append(crear("li", { clase: "unidad-vacia", texto: "Por ahora no hay unidades en exhibición." }));
+          for (const u of unidades) lista.append(this.#tarjetaExhibicion(u, estado, resolver));
+        } catch (ex) {
+          lista.replaceChildren(crear("li", { clase: "unidad-vacia", texto: ex.message }));
+        } finally {
+          lista.removeAttribute("aria-busy");
+        }
+      };
+      actualizar.addEventListener("click", cargar);
+      this.#mostrar(
+        crear("h2", {}, [icono("shop-window"), document.createTextNode(" Prueba una unidad")]),
+        crear("p", { clase: "acceso-nota", texto: "Sin cuenta: tienes 5 minutos con una unidad en exhibición. "
+          + "Solo una persona a la vez por unidad; VELOCIDAD y DEMO no están disponibles. Al terminar el tiempo la unidad se detiene sola." }),
+        lista, estado, crear("div", { clase: "acceso-pie" }, [actualizar, volver]),
+      );
+      cargar();
+    });
+  }
+
+  #tarjetaExhibicion(u, estado, resolver) {
+    const imagen = typeof u.imagen === "string" && u.imagen.startsWith("assets/")
+      ? crear("img", { clase: "unidad-imagen", attrs: { src: `./${u.imagen}`, alt: "", width: "56", height: "56" } })
+      : crear("span", { clase: "unidad-imagen" }, [icono("truck")]);
+    const probar = crear("button", { clase: "btn btn-success btn-sm", attrs: { type: "button", "data-exhibicion": String(u.id_vehiculo) } },
+      [icono("play-fill"), document.createTextNode(" Probar 5 minutos")]);
+    if (u.ocupada) {
+      probar.disabled = true;
+      probar.replaceChildren(icono("hourglass-split"), document.createTextNode(" Ocupada"));
+    }
+    probar.addEventListener("click", async () => {
+      probar.disabled = true;
+      estado.textContent = "Reservando la unidad…";
+      try {
+        const { datos } = await this.#http.post(ENDPOINTS.sesionInvitado(), { id_vehiculo: u.id_vehiculo });
+        this.#invitado.guardar({
+          token: datos.token,
+          expira_en: datos.expira_en,
+          usuario: { nombre: "Invitado", rol: "INVITADO" },
+          id_vehiculo: datos.id_vehiculo,
+          codigos: (datos.comandos_permitidos ?? []).map((c) => c.codigo).filter(Number.isInteger),
+        });
+        if (location.hash === "#invitado") history.replaceState(null, "", `${location.pathname}${location.search}#control`);
+        resolver(datos.id_vehiculo);
+      } catch (ex) {
+        estado.textContent = ex.message;
+        probar.disabled = false;
+      }
+    });
+    const libre = Number.isInteger(u.segundos_para_liberar) && u.ocupada
+      ? `Ocupada · se libera en ${Math.max(1, Math.ceil(u.segundos_para_liberar / 60))} min` : "Disponible";
+    return crear("li", { clase: "unidad" }, [
+      imagen,
+      crear("div", { clase: "unidad-datos" }, [
+        crear("strong", { texto: u.nombre }),
+        crear("span", { texto: u.modelo_comercial ?? "" }),
+        ...(u.descripcion ? [crear("span", { texto: u.descripcion })] : []),
+        crear("span", { clase: u.ocupada ? "unidad-ocupada" : "unidad-libre", texto: libre }),
+      ]),
+      crear("div", { clase: "unidad-acciones" }, [probar]),
+    ]);
   }
 
   #mostrarError(mensaje) {

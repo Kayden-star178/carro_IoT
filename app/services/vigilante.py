@@ -65,11 +65,37 @@ class Vigilante:
         self._c = contenedor
         self._tarea: asyncio.Task | None = None
         self._ultima_revalidacion = 0.0
+        self._paros: dict[int, asyncio.TimerHandle] = {}   # «hombre muerto» de invitados
 
     def iniciar(self) -> None:
         self._tarea = asyncio.create_task(self._bucle(), name="vigilante")
 
+    # ---------- paro por inactividad (invitados) ----------
+    def programar_paro(self, id_vehiculo: int, milisegundos: int) -> None:
+        """Si no llega otro comando en `milisegundos`, la unidad se detiene sola.
+
+        El joystick reenvía la dirección cada ~0.9 s mientras se mantiene presionado, así que el
+        control normal no se interrumpe; si el invitado cierra la pestaña o pierde la señal con la
+        unidad en movimiento, se detiene al cumplirse la duración máxima del comando.
+        """
+        self.cancelar_paro(id_vehiculo)
+        loop = asyncio.get_running_loop()
+        self._paros[id_vehiculo] = loop.call_later(
+            milisegundos / 1000, lambda: asyncio.create_task(self._paro_por_inactividad(id_vehiculo)))
+
+    def cancelar_paro(self, id_vehiculo: int) -> None:
+        manejador = self._paros.pop(id_vehiculo, None)
+        if manejador:
+            manejador.cancel()
+
+    async def _paro_por_inactividad(self, id_vehiculo: int) -> None:
+        self._paros.pop(id_vehiculo, None)
+        logger.info("Unidad %s detenida por inactividad del invitado", id_vehiculo)
+        await self.detener_unidad(id_vehiculo, "invitado_sin_actividad")
+
     async def detener(self) -> None:
+        for v in list(self._paros):
+            self.cancelar_paro(v)
         if self._tarea:
             self._tarea.cancel()
             try:
@@ -98,6 +124,7 @@ class Vigilante:
     async def terminar_invitado(self, id_sesion: int, id_vehiculo: int, motivo: str,
                                 actor: Actor | None) -> None:
         """Cierra la sesión en RDS, deja la unidad en DETENER y desconecta al invitado."""
+        self.cancelar_paro(id_vehiculo)
         await asyncio.to_thread(self._c.invitados.finalizar, actor, id_sesion, id_vehiculo, motivo)
         await self.detener_unidad(id_vehiculo, f"invitado_{motivo.lower()}")
         await self._c.ws.publicar(id_vehiculo, FabricaEventos.crear(

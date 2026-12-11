@@ -20,9 +20,12 @@ export class VistaControl {
   #joystickMoviendo = false;
 
   /**
-   * @param {{api, auth, socket, actividad, alSesionTerminada}} compartidos  servicios creados por el armazón
+   * @param {{api, auth, socket, actividad, alSesionTerminada, sinDemo?: boolean, codigosPermitidos?: Set<number>|null}} compartidos
+   *   sinDemo / codigosPermitidos: modo INVITADO (sin DEMO y solo los comandos que el modelo permite).
    */
-  constructor({ api, auth, socket, actividad, alSesionTerminada }) {
+  constructor({ api, auth, socket, actividad, alSesionTerminada, sinDemo = false, codigosPermitidos = null }) {
+    this.sinDemo = sinDemo;
+    this.codigosPermitidos = codigosPermitidos;
     this.api = api;
     this.auth = auth;
     this.socket = socket;
@@ -62,7 +65,9 @@ export class VistaControl {
       this.nombreVehiculo.textContent = vehiculo.nombre;
       if (!vehiculo.activo) this.actividad.agregar("El vehículo está inactivo en la API: los movimientos serán rechazados.", "error");
 
-      this.#catalogo = new Catalogo(await this.api.comandos());
+      let comandos = await this.api.comandos();
+      if (this.codigosPermitidos) comandos = comandos.filter((c) => this.codigosPermitidos.has(c.codigo));
+      this.#catalogo = new Catalogo(comandos);
       this.comandos.catalogo = this.#catalogo;
       this.joystick.setDireccionesDisponibles(this.#catalogo.direccionesDisponibles());
       this.botones.renderizar(this.#catalogo.interruptores(), this.#catalogo.secundarios(), {
@@ -72,8 +77,12 @@ export class VistaControl {
       this.#restaurarInterruptores();
       if (!this.#catalogo.detener) this.actividad.agregar("El catálogo no tiene DETENER: el paro solo cancelará DEMO.", "error");
 
-      this.vistaDemo.renderizarLista(await this.demo.cargar());
-      await this.demo.sincronizar();
+      if (this.sinDemo) {
+        $("#zona-demo").hidden = true;
+      } else {
+        this.vistaDemo.renderizarLista(await this.demo.cargar());
+        await this.demo.sincronizar();
+      }
 
       this.#datosCargados = true;
       this.actividad.agregar("Catálogo de comandos cargado desde la API.", "ok");
@@ -92,7 +101,7 @@ export class VistaControl {
   #conectarEventos() {
     // WebSocket compartido: al reconectar se resincroniza la DEMO; los eventos actualizan la vista.
     this.socket.on("estado", (e) => {
-      if (e.estado === ESTADO_WS.EN_LINEA && this.#datosCargados) this.demo.sincronizar().catch(() => {});
+      if (e.estado === ESTADO_WS.EN_LINEA && this.#datosCargados && !this.sinDemo) this.demo.sincronizar().catch(() => {});
     });
     this.socket.on("evento", (evento) => this.#alEventoWs(evento));
 
@@ -289,7 +298,7 @@ export class VistaControl {
 
   /** La vista de DEMO avisa cuando cambia la lista (crear, renombrar, eliminar). */
   async recargarDemos() {
-    if (!this.#datosCargados) return;
+    if (!this.#datosCargados || this.sinDemo) return;
     try {
       this.vistaDemo.renderizarLista(await this.demo.cargar());
     } catch (error) {
