@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://carro-iot-ketzenia.duckdns.org wss://carro-iot-ketzenia.duckdns.org http://localhost:8000 ws://localhost:8000; base-uri 'self'; form-action 'none'; object-src 'none'">
+        content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src https://carro-iot-ketzenia.duckdns.org wss://carro-iot-ketzenia.duckdns.org https://cdn.jsdelivr.net https://storage.googleapis.com http://localhost:8000 ws://localhost:8000 http://localhost:8001; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Control IoT</title>
 
@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
         integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
   <link rel="stylesheet" href="./assets/css/app.css">
+  <link rel="stylesheet" href="./assets/css/gemelo.css">
 </head>
 <body>
   <a class="visually-hidden-focusable salto" href="#principal">Saltar al contenido</a>
@@ -59,6 +60,9 @@
       </a>
       <a href="#demos" data-vista="demos">
         <i class="bi bi-collection-play" aria-hidden="true"></i> DEMO
+      </a>
+      <a href="#gemelo" data-vista="gemelo">
+        <i class="bi bi-box" aria-hidden="true"></i> Gemelo
       </a>
     </nav>
   </header>
@@ -215,6 +219,111 @@
     </div>
 
     <!-- Actividad: panel deslizable en celular, columna en escritorio ancho -->
+
+    <!-- ================= GEMELO DIGITAL ================= -->
+    <div id="vista-gemelo" class="vista vista-gemelo" aria-labelledby="t-gemelo" hidden>
+      <h2 id="t-gemelo" class="visually-hidden">Gemelo digital</h2>
+      <div class="gm-rejilla">
+        <section class="gm-visor" aria-label="Gemelo 3D">
+          <div id="gm-escena" class="gm-escena">
+            <div id="gm-carga" class="gm-carga" hidden>Cargando gemelo 3D…</div>
+            <span id="gm-insignia" class="gm-insignia" data-modo="demo">DEMO local · sin escritura</span>
+          </div>
+          <div class="gm-barra-vista">
+            <button type="button" class="btn btn-sm btn-outline-light" data-gm-vista="perspectiva">3D</button>
+            <button type="button" class="btn btn-sm btn-outline-light" data-gm-vista="izquierda">Lado</button>
+            <button type="button" class="btn btn-sm btn-outline-light" data-gm-vista="frente">Frente</button>
+            <button type="button" class="btn btn-sm btn-outline-light" data-gm-vista="arriba">Arriba</button>
+            <button type="button" id="gm-reiniciar" class="btn btn-sm btn-outline-secondary">Reiniciar pose</button>
+            <button type="button" id="gm-completa" class="btn btn-sm btn-outline-secondary">Pantalla completa</button>
+            <a class="btn btn-sm btn-outline-secondary" href="./gemelo-revision.html">Revisión de medidas</a>
+          </div>
+          <dl class="gm-datos">
+            <dt>Último comando</dt><dd id="gm-ultimo">—</dd>
+            <dt>Pose</dt><dd id="gm-pose">—</dd>
+            <dt>Latencia</dt><dd id="gm-latencia">—</dd>
+            <dt>FPS</dt><dd id="gm-fps">—</dd>
+          </dl>
+          <p id="gm-tope" class="gm-tope" aria-live="polite"></p>
+          <p class="gm-nota">En REAL la pose es <strong>estimada</strong> a partir de eventos de aceptación del servidor: no hay sensores ni
+            telemetría del vehículo. Un HTTP aceptado no es ejecución física.</p>
+        </section>
+
+        <section class="gm-mandos" aria-label="Mandos del gemelo">
+          <button type="button" id="gm-detener" class="btn-detener"><i class="bi bi-stop-circle-fill" aria-hidden="true"></i> <span>DETENER</span> <kbd>Esc</kbd></button>
+          <p id="gm-estado" class="gm-estado" role="status" aria-live="polite"></p>
+
+          <fieldset class="gm-caja">
+            <legend>Modo</legend>
+            <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="gm-modo" id="gm-modo-demo" value="DEMO" checked><label class="form-check-label" for="gm-modo-demo">DEMO local</label></div>
+            <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="gm-modo" id="gm-modo-real" value="REAL"><label class="form-check-label" for="gm-modo-real">REAL</label></div>
+            <div class="form-check form-switch mt-1"><input class="form-check-input" type="checkbox" role="switch" id="gm-habilitar" disabled><label class="form-check-label" for="gm-habilitar">Habilitar envío REAL</label></div>
+            <ul id="gm-requisitos" class="gm-requisitos"><li data-req="calibrado">Velocidades calibradas</li><li data-req="sesion">Sesión</li><li data-req="wss">WSS en línea</li></ul>
+            <p class="gm-nota mb-0">Antes de REAL: vehículo sobre una base (orugas en el aire), watchdog del firmware activo y parada física a la mano.</p>
+          </fieldset>
+
+          <fieldset class="gm-caja">
+            <legend>Entrada (una a la vez; cambiar pide STOP)</legend>
+            <div class="gm-entradas">
+              <input type="radio" class="btn-check" name="gm-entrada" id="gm-e-joystick" value="joystick" checked><label class="btn btn-sm btn-outline-info" for="gm-e-joystick"><i class="bi bi-joystick"></i> Joystick</label>
+              <input type="radio" class="btn-check" name="gm-entrada" id="gm-e-gestos" value="gestos"><label class="btn btn-sm btn-outline-info" for="gm-e-gestos"><i class="bi bi-hand-index"></i> Gestos</label>
+              <input type="radio" class="btn-check" name="gm-entrada" id="gm-e-giroscopio" value="giroscopio"><label class="btn btn-sm btn-outline-info" for="gm-e-giroscopio"><i class="bi bi-phone"></i> Giroscopio</label>
+              <input type="radio" class="btn-check" name="gm-entrada" id="gm-e-voz" value="voz"><label class="btn btn-sm btn-outline-info" for="gm-e-voz"><i class="bi bi-mic"></i> Voz</label>
+            </div>
+
+            <div id="gm-panel-joystick" class="gm-panel">
+              <div class="joystick-caja">
+                <div class="joystick deshabilitado" tabindex="0" role="slider" aria-label="Joystick del gemelo: arriba adelante, abajo atrás, lados girar" aria-valuetext="Neutral" aria-disabled="true" data-direccion="neutral">
+                  <span class="joystick-flecha" data-direccion="arriba" aria-hidden="true"><i class="bi bi-caret-up-fill"></i></span>
+                  <span class="joystick-flecha" data-direccion="abajo" aria-hidden="true"><i class="bi bi-caret-down-fill"></i></span>
+                  <span class="joystick-flecha" data-direccion="izquierda" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
+                  <span class="joystick-flecha" data-direccion="derecha" aria-hidden="true"><i class="bi bi-arrow-clockwise"></i></span>
+                  <span class="joystick-perilla" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+
+            <div id="gm-panel-gestos" class="gm-panel" hidden>
+              <div class="gm-camara"><video playsinline muted></video><canvas></canvas></div>
+              <div class="gm-fila"><button type="button" class="btn btn-sm btn-primary" data-accion="camara">Iniciar cámara</button>
+                <button type="button" class="btn btn-sm btn-outline-light" data-accion="calibrar">Calibrar mano izquierda</button>
+                <button type="button" class="btn btn-sm btn-outline-success" data-accion="armar">Armar gestos</button></div>
+              <p class="gm-lectura">—</p><p class="gm-estado-entrada gm-nota">Cámara apagada.</p>
+            </div>
+
+            <div id="gm-panel-giroscopio" class="gm-panel" hidden>
+              <div class="gm-fila"><button type="button" class="btn btn-sm btn-primary" data-accion="sensores">Activar sensores</button>
+                <button type="button" class="btn btn-sm btn-outline-light" data-accion="neutral">Capturar neutral</button></div>
+              <button type="button" class="btn btn-outline-success w-100 mt-2 gm-mantener" data-accion="mantener">Mantén presionado para habilitar</button>
+              <p class="gm-lectura">—</p><p class="gm-estado-entrada gm-nota">Sensores apagados (solo en teléfono con HTTPS).</p>
+            </div>
+
+            <div id="gm-panel-voz" class="gm-panel" hidden>
+              <div class="gm-fila"><select class="form-select form-select-sm w-auto" aria-label="Proveedor de IA"><option value="groq">Groq</option><option value="gemini">Gemini</option></select>
+                <button type="button" class="btn btn-sm btn-primary" data-accion="grabar">Grabar orden</button></div>
+              <p class="gm-nota mb-1">Transcripción: <span class="gm-transcripcion">—</span></p>
+              <p class="mb-1">Propuesta: <strong class="gm-propuesta">—</strong></p>
+              <div class="gm-fila"><button type="button" class="btn btn-sm btn-success" data-accion="confirmar" disabled>Confirmar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-accion="cancelar">Cancelar</button></div>
+              <p class="gm-nota mb-0">El audio va a tu servidor y al proveedor elegido; no se guarda. La IA solo propone.</p>
+            </div>
+          </fieldset>
+
+          <details class="gm-caja">
+            <summary>Calibración de velocidades (medidas con seguridad)</summary>
+            <form id="gm-form-calibracion" class="gm-calibracion" novalidate>
+              <label>Avance (mm/s)<input class="form-control form-control-sm" name="avance" type="number" min="1" max="999" step="0.5" inputmode="decimal"></label>
+              <label>Giro sobre su eje (°/s)<input class="form-control form-control-sm" name="giro" type="number" min="1" max="999" step="0.5" inputmode="decimal"></label>
+              <label>Cabina (°/s)<input class="form-control form-control-sm" name="cabina" type="number" min="1" max="999" step="0.5" inputmode="decimal"></label>
+              <label>Brazo (°/s)<input class="form-control form-control-sm" name="brazo" type="number" min="1" max="999" step="0.5" inputmode="decimal"></label>
+              <button class="btn btn-sm btn-outline-info" type="submit">Guardar calibración</button>
+            </form>
+            <p id="gm-calibracion-estado" class="gm-nota mb-0">—</p>
+          </details>
+        </section>
+      </div>
+    </div>
+
     <section id="zona-actividad" class="zona-actividad" aria-labelledby="t-actividad">
       <div class="actividad-cabecera">
         <h2 id="t-actividad" class="tarjeta-titulo"><i class="bi bi-list-ul" aria-hidden="true"></i> Actividad</h2>

@@ -1,0 +1,39 @@
+/* Vista Gemelo dentro de Control (tema oscuro de la app). */
+.gm-rejilla { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 1rem; padding: .75rem; }
+.gm-escena { position: relative; height: min(62vh, 560px); border-radius: .75rem; overflow: hidden; background: #0f1b22; border: 1px solid #23343f; }
+.gm-escena canvas { display: block; width: 100%; height: 100%; }
+.gm-escena:fullscreen { height: 100vh; border-radius: 0; }
+.gm-carga { position: absolute; inset: 0; display: grid; place-items: center; color: #cbd5e1; background: rgba(15, 27, 34, .85); z-index: 2; }
+.gm-carga[hidden] { display: none; }
+.gm-insignia { position: absolute; top: .6rem; left: .6rem; z-index: 2; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #1e3a8a; color: #dbeafe; }
+.gm-insignia[data-modo="espejo"] { background: #78350f; color: #fef3c7; }
+.gm-insignia[data-modo="real"] { background: #991b1b; color: #fee2e2; }
+.gm-barra-vista { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.gm-datos { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: .6rem 0 0; font-size: .85rem; }
+.gm-datos dd { margin: 0; font-family: ui-monospace, monospace; word-break: break-word; }
+.gm-tope { color: #fca5a5; font-size: .85rem; min-height: 1.2em; margin: .3rem 0 0; }
+.gm-nota { color: #94a3b8; font-size: .8rem; }
+.gm-mandos { display: flex; flex-direction: column; gap: .6rem; }
+.gm-mandos .btn-detener { width: 100%; }
+.gm-estado { min-height: 1.2em; margin: 0; font-size: .85rem; color: #fcd34d; }
+.gm-caja { border: 1px solid #23343f; border-radius: .6rem; padding: .5rem .75rem .6rem; }
+.gm-caja legend, .gm-caja summary { font-size: .85rem; font-weight: 600; float: none; width: auto; padding: 0 .3rem; margin: 0; }
+.gm-requisitos { list-style: none; padding: 0; margin: .4rem 0; display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .82rem; }
+.gm-requisitos li::before { content: "✗ "; color: #f87171; font-weight: 700; }
+.gm-requisitos li.cumple::before { content: "✓ "; color: #4ade80; }
+.gm-entradas { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; margin: .3rem 0 .6rem; }
+.gm-entradas .btn { font-size: .78rem; padding: .3rem .2rem; }
+.gm-panel[hidden] { display: none; }
+.gm-panel .joystick-caja { height: 220px; flex: none; }   /* el tamaño del joystick sale de la altura de su caja */
+.gm-fila { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.gm-camara { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: .5rem; overflow: hidden; margin-bottom: .4rem; }
+.gm-camara video, .gm-camara canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gm-camara video { transform: scaleX(-1); }
+.gm-lectura { font-family: ui-monospace, monospace; font-size: .8rem; margin: .4rem 0 0; }
+.gm-mantener { padding: 1rem; font-weight: 700; user-select: none; -webkit-user-select: none; touch-action: none; }
+.gm-calibracion { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .4rem; font-size: .8rem; }
+.gm-calibracion button { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .gm-rejilla { grid-template-columns: 1fr; padding: .5rem; }
+  .gm-escena { height: 46vh; }
+}

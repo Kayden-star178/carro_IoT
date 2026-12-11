@@ -51,6 +51,11 @@ export class VistaControl {
     this.nombreVehiculo = $("#nombre-vehiculo");
   }
 
+  /** Catálogo ya cargado (lo reutiliza el gemelo; respeta los códigos permitidos del invitado). */
+  get catalogo() {
+    return this.#catalogo;
+  }
+
   async iniciar() {
     this.#conectarEventos();
     this.#actualizarHabilitacion();

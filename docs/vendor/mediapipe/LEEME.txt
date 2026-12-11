@@ -1,0 +1,3 @@
+Copia sin modificar de @mediapipe/tasks-vision 1.3.0 (vision_bundle.mjs, sin el comentario sourceMappingURL).
+Licencia Apache-2.0 (ver LICENSE). Los archivos WASM se cargan de jsDelivr con la misma versión fija.
+SHA-384: R8Ke4jFbzbftZC1jtlL2PmbQweclsn4Y4iDJeuDUCyzHRNifgAQtQnG7013Ffs7s

@@ -18,6 +18,7 @@ import { RelojInvitado } from "./ui/reloj-invitado.js";
 import { VistaControl } from "./vistas/vista-control.js";
 import { VistaMonitoreo } from "./vistas/vista-monitoreo.js";
 import { VistaDemos } from "./vistas/vista-demos.js";
+import { VistaGemelo } from "./vistas/vista-gemelo.js";
 import { $ } from "./utils/dom.js";
 
 const sesion = new SesionStore("iot.sesion");
@@ -91,6 +92,11 @@ class App {
       api: this.api, socket: this.socket, ultimo: this.ultimo, historial: this.historial, actividad: this.actividad,
     });
     this.demos = this.esInvitado ? null : new VistaDemos($("#vista-demos"), { api: this.api, rol: usuario.rol });
+    // Gemelo digital: usa el MISMO servicio de comandos de Control (reglas de envío compartidas).
+    this.gemelo = new VistaGemelo({
+      api: this.api, auth: this.auth, socket: this.socket, comandos: this.control.comandos, actividad: this.actividad,
+      catalogo: () => this.control.catalogo,
+    });
   }
 
   async iniciar() {
@@ -120,13 +126,13 @@ class App {
     this.control.comandos.on("estado", (e) => this.ultimo.registrarEnvioLocal(e.codigo, e.estado));
     this.demos?.on("cambio", () => this.control.recargarDemos());
 
-    const vistas = { control: $("#vista-control"), monitoreo: $("#vista-monitoreo") };
+    const vistas = { control: $("#vista-control"), monitoreo: $("#vista-monitoreo"), gemelo: $("#vista-gemelo") };
     if (this.demos) vistas.demos = $("#vista-demos");
     else document.querySelector('.nav-vistas [data-vista="demos"]').hidden = true;
     this.navegacion = new Navegacion({
       vistas,
       enlaces: document.querySelectorAll(".nav-vistas [data-vista]"),
-      titulos: { control: "Control IoT", monitoreo: "Monitoreo IoT", demos: "DEMO · Control IoT" },
+      titulos: { control: "Control IoT", monitoreo: "Monitoreo IoT", demos: "DEMO · Control IoT", gemelo: "Gemelo · Control IoT" },
       inicial: "control",
     });
     this.navegacion.on("cambio", ({ nombre }) => this.#alCambiarVista(nombre));
@@ -135,6 +141,7 @@ class App {
     this.salud.iniciar();
     this.#alCambiarVista(this.navegacion.actual);
     await this.control.iniciar();
+    await this.gemelo.iniciar();
   }
 
   #encabezado() {
@@ -209,6 +216,8 @@ class App {
     if (nombre === "monitoreo") this.monitoreo.activar();
     else this.monitoreo.desactivar();
     if (nombre === "demos") this.demos?.activar();
+    if (nombre === "gemelo") this.gemelo?.activar();
+    else this.gemelo?.desactivar();
   }
 
   #verificarContenidoMixto() {

@@ -217,6 +217,9 @@ export class EstadoGemelo {
   constructor(velocidades = VELOCIDADES) { this.#vel = { ...velocidades }; }
 
   get activo() { return this.#activo?.comando ?? null; }
+  get velocidades() { return { ...this.#vel }; }
+  /** Aplica velocidades calibradas (mm/s y °/s). */
+  setVelocidades(v) { this.#vel = { ...this.#vel, ...v }; }
   get restanteS() { return this.#activo?.restante ?? 0; }
 
   /** Inicia un movimiento por `duracionS` (reemplaza al anterior). Devuelve false si no anima. */
