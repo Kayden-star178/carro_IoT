@@ -1,0 +1,17 @@
+body { background: #f4f6fb; }
+.gm-barra { background: #0f172a; color: #e2e8f0; }
+.gm-escena { position: relative; height: min(68vh, 560px); border-radius: .75rem; overflow: hidden; background: #e9eef5; border: 1px solid #dfe4ee; }
+.gm-escena canvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+.gm-escena:fullscreen { height: 100vh; border-radius: 0; }
+.gm-foto { position: absolute; z-index: 2; left: 50%; top: 50%; max-width: none; pointer-events: none; transform-origin: center; }
+.gm-carga { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; color: #334155; background: rgba(233, 238, 245, .9); }
+.gm-carga[hidden] { display: none; }
+.gm-panel { background: #fff; border: 1px solid #dfe4ee; border-radius: .75rem; padding: .8rem 1rem; }
+.gm-botones { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.gm-dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .7rem; }
+.gm-dl dd { margin: 0; font-family: ui-monospace, monospace; }
+.fuente-fabricante { color: #15803d; font-weight: 600; }
+.fuente-estimada { color: #b45309; }
+.fuente-supuesto { color: #b91c1c; }
+.desv-ok { color: #15803d; font-weight: 600; }
+.desv-mal { color: #b91c1c; font-weight: 600; }

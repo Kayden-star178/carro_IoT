@@ -1,0 +1,2 @@
+Three.js 0.187.0 (MIT, ver LICENSE), copiado de npm sin cambios, salvo OrbitControls.js:
+su import "three" se cambio por "./three.module.js" para no necesitar importmap (la CSP no permite scripts en linea).
